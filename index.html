@@ -49,7 +49,12 @@
       <form onsubmit="unlockApp(event)" class="space-y-4">
         <div class="relative">
           <input type="password" id="lock-password-input" autocomplete="off" placeholder="أدخل كلمة المرور..."
-                 class="w-full px-4 py-3 text-center tracking-widest text-lg bg-zinc-900 border border-amber-500/40 rounded-xl text-amber-300 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                 class="w-full px-10 py-3 text-center tracking-widest text-lg bg-zinc-900 border border-amber-500/40 rounded-xl text-amber-300 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <button type="button" onclick="togglePasswordVisibility()"
+                  title="إظهار / إخفاء كلمة المرور"
+                  class="absolute left-3 top-1/2 -translate-y-1/2 text-amber-400 hover:text-amber-300 p-1">
+            <i id="lock-eye-icon" class="fa-solid fa-eye"></i>
+          </button>
         </div>
         <p id="lock-error" class="text-xs text-rose-400 font-bold hidden">كلمة المرور غير صحيحة!</p>
         <button type="submit" class="w-full py-3 rounded-xl btn-gold text-sm shadow-lg flex items-center justify-center gap-2 transition">
@@ -114,9 +119,6 @@
       <div class="p-3 border-t border-amber-500/20 space-y-2 bg-black/50">
         <button onclick="lockApp('تم قفل البرنامج يدوياً')" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-bold text-amber-300 transition">
           <i class="fa-solid fa-shield-halved"></i> قفل البرنامج الآن
-        </button>
-        <button onclick="openChangePasswordModal()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-amber-500/30 text-xs font-semibold text-amber-400 transition">
-          <i class="fa-solid fa-lock"></i> تغيير كلمة المرور
         </button>
         <button onclick="exportBackup()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/20 text-xs font-semibold text-emerald-400 transition">
           <i class="fa-solid fa-download"></i> تصدير نسخة احتياطية
@@ -433,19 +435,45 @@
   </div>
 
   <script>
+    // =========================================================================
+    // الباسورد العام الموحد لكل الأجهزة (غيّر القيمة هنا ليُطبّق على كل الأجهزة)
+    const MASTER_PASSWORD = '225566';
+    // =========================================================================
+
     const STORAGE_KEY = 'magic_accounting_v5_ledger';
-    const PASSWORD_KEY = 'magic_company_admin_pass';
     const AUTO_LOCK_MS = 5 * 60 * 1000;
     let currentTreasuryFilter = 'all';
     let currentReport = 'customers';
     let idleTimer = null;
     let isLocked = true;
 
-    const getAdminPassword = () => localStorage.getItem(PASSWORD_KEY) || '1234';
+    const getAdminPassword = () => MASTER_PASSWORD;
+
+    // تنظيف كلمة المرور (تحويل الأرقام العربية لإنجليزية + إزالة المسافات)
+    function normalizePass(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+        .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+        .trim();
+    }
+
+    function togglePasswordVisibility() {
+      const inp = document.getElementById('lock-password-input');
+      const icon = document.getElementById('lock-eye-icon');
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        icon.className = 'fa-solid fa-eye-slash';
+      } else {
+        inp.type = 'password';
+        icon.className = 'fa-solid fa-eye';
+      }
+    }
+
     const requirePassword = (actionLabel) => {
       const entered = prompt(`أدخل كلمة المرور لـ (${actionLabel}):`);
       if (entered === null) return false;
-      if (entered !== getAdminPassword()) {
+      if (normalizePass(entered) !== getAdminPassword()) {
         alert('كلمة المرور غير صحيحة! تم إلغاء العملية.');
         return false;
       }
@@ -456,21 +484,25 @@
       isLocked = true;
       clearTimeout(idleTimer);
       document.getElementById('lock-reason').textContent = reason;
-      document.getElementById('lock-password-input').value = '';
+      const inp = document.getElementById('lock-password-input');
+      inp.value = '';
+      inp.type = 'password';
+      document.getElementById('lock-eye-icon').className = 'fa-solid fa-eye';
       document.getElementById('lock-error').classList.add('hidden');
       const ls = document.getElementById('lock-screen');
       ls.classList.remove('hidden');
       ls.classList.add('flex');
-      setTimeout(() => document.getElementById('lock-password-input')?.focus(), 100);
+      setTimeout(() => inp.focus(), 100);
     }
 
     function unlockApp(e) {
       e.preventDefault();
-      const entered = document.getElementById('lock-password-input').value;
+      const inp = document.getElementById('lock-password-input');
+      const entered = normalizePass(inp.value);
       if (entered !== getAdminPassword()) {
         document.getElementById('lock-error').classList.remove('hidden');
-        document.getElementById('lock-password-input').value = '';
-        document.getElementById('lock-password-input').focus();
+        inp.value = '';
+        inp.focus();
         return;
       }
       isLocked = false;
@@ -491,39 +523,6 @@
     ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => {
       window.addEventListener(evt, resetIdleTimer, { passive: true });
     });
-
-    function openChangePasswordModal() {
-      openModal('تغيير كلمة المرور', `
-        <form onsubmit="saveNewPassword(event)" class="space-y-4">
-          <div>
-            <label class="block text-xs font-bold text-zinc-600 mb-1">كلمة المرور الحالية * (الافتراضية: 1234)</label>
-            <input type="password" name="oldPass" required class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-500" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-zinc-600 mb-1">كلمة المرور الجديدة *</label>
-            <input type="password" name="newPass" required minlength="3" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-500" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-zinc-600 mb-1">تأكيد كلمة المرور الجديدة *</label>
-            <input type="password" name="confirmPass" required minlength="3" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-500" />
-          </div>
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-zinc-700 text-sm font-semibold">إلغاء</button>
-            <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ كلمة المرور</button>
-          </div>
-        </form>
-      `);
-    }
-
-    function saveNewPassword(e) {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      if (fd.get('oldPass') !== getAdminPassword()) { alert('كلمة المرور الحالية غير صحيحة!'); return; }
-      if (fd.get('newPass') !== fd.get('confirmPass')) { alert('كلمة المرور الجديدة غير متطابقة!'); return; }
-      localStorage.setItem(PASSWORD_KEY, fd.get('newPass'));
-      alert('تم تغيير كلمة المرور بنجاح.');
-      closeModal();
-    }
 
     const emptyDB = () => ({
       customers: [], manufacturing: [], suppliers: [], inventory: [], materials: [],
