@@ -323,7 +323,7 @@
         <!-- 5B. PRODUCTION ORDERS -->
         <section id="sec-production" class="app-section hidden space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
-            <p class="text-sm text-zinc-600">يسحب <b>الخامات</b> تلقائياً من المخزن ويضيف <b>المنتج التام</b> (والكسر إن وجد) بضغطة واحدة.</p>
+            <p class="text-sm text-zinc-600">يسحب <b>الخامات</b> تلقائياً من المخزن ويضيف <b>المنتجات التامة</b> (والكسر إن وجد) بضغطة واحدة.</p>
             <button onclick="openProductionModal()" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
               <i class="fa-solid fa-gears"></i> أمر تشغيل جديد
             </button>
@@ -335,8 +335,8 @@
                   <th class="p-3 font-bold">رقم الأمر</th>
                   <th class="p-3 font-bold">التاريخ</th>
                   <th class="p-3 font-bold">الخامات المسحوبة</th>
-                  <th class="p-3 font-bold">المنتج التام الناتج</th>
-                  <th class="p-3 font-bold">الكمية المنتجة</th>
+                  <th class="p-3 font-bold">المنتجات التامة الناتجة</th>
+                  <th class="p-3 font-bold">الكميات المنتجة</th>
                   <th class="p-3 font-bold">الهالك / الكسر</th>
                   <th class="p-3 font-bold">ملاحظات</th>
                   <th class="p-3 font-bold text-center">إجراءات</th>
@@ -902,17 +902,62 @@
     }
 
     let tempProdMats = [];
+    let tempProdOutputs = [];
     function renderProduction() {
       const tbody = document.getElementById('production-tbody');
       if (!tbody) return;
       const list = db.production || [];
       if (list.length === 0) { tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-zinc-400">لا توجد أوامر تشغيل مسجلة حتى الآن</td></tr>`; return; }
-      tbody.innerHTML = [...list].reverse().map(po => `<tr class="hover:bg-amber-50/40"><td class="p-3 font-bold">#${po.number}</td><td class="p-3">${po.date}</td><td class="p-3 text-xs text-rose-700 font-semibold">${(po.materials||[]).map(m=>`${m.name} (${fmt(m.qty)} ${m.unit||''})`).join(' ، ')}</td><td class="p-3 font-bold">${po.productName}</td><td class="p-3 font-extrabold text-emerald-700">+${fmt(po.productQty)} ${po.productUnit||''}</td><td class="p-3 text-xs text-amber-700">${po.scrapQty>0?`${fmt(po.scrapQty)} كجم`:'-'}</td><td class="p-3 text-xs text-zinc-500">${po.note||'-'}</td><td class="p-3 text-center"><button onclick="deleteProduction('${po.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
+      tbody.innerHTML = [...list].reverse().map(po => {
+        const matsTxt = (po.materials||[]).map(m=>`${m.name} (${fmt(m.qty)} ${m.unit||''})`).join(' ، ');
+        const prodsList = po.products && po.products.length > 0
+          ? po.products
+          : [{ name: po.productName, qty: po.productQty, unit: po.productUnit||'' }];
+        const prodsNames = prodsList.map(p=>p.name).join(' ، ');
+        const prodsQtys = prodsList.map(p=>`+${fmt(p.qty)} ${p.unit||''}`).join(' | ');
+        return `<tr class="hover:bg-amber-50/40"><td class="p-3 font-bold">#${po.number}</td><td class="p-3">${po.date}</td><td class="p-3 text-xs text-rose-700 font-semibold">${matsTxt}</td><td class="p-3 font-bold">${prodsNames}</td><td class="p-3 font-extrabold text-emerald-700">${prodsQtys}</td><td class="p-3 text-xs text-amber-700">${po.scrapQty>0?`${fmt(po.scrapQty)} كجم`:'-'}</td><td class="p-3 text-xs text-zinc-500">${po.note||'-'}</td><td class="p-3 text-center"><button onclick="deleteProduction('${po.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+      }).join('');
     }
     function openProductionModal() {
       if (db.materials.length === 0 || db.inventory.length === 0) { alert('برجاء إضافة خامة ومنتج أولاً.'); return; }
       tempProdMats = [];
-      openModal('تسجيل أمر تشغيل / تصنيع جديد', `<form onsubmit="saveProduction(event)" class="space-y-4"><div class="grid grid-cols-2 gap-3"><input type="date" id="po-date" value="${todayISO()}" required class="px-3 py-2 border rounded-xl text-sm" /><input type="text" id="po-note" placeholder="ملاحظات" class="px-3 py-2 border rounded-xl text-sm" /></div><div class="bg-rose-50/50 p-3 rounded-xl border border-rose-200 space-y-2"><p class="text-xs font-bold text-rose-800">أولاً: الخامات المسحوبة</p><div class="grid grid-cols-12 gap-2"><select id="po-mat-select" class="col-span-6 px-2 py-1.5 border rounded-lg text-xs bg-white">${db.materials.map(m=>`<option value="${m.id}">${m.name} (متاح: ${fmt(m.qty)})</option>`).join('')}</select><input type="number" id="po-mat-qty" min="0.01" step="0.01" placeholder="الكمية" class="col-span-4 px-2 py-1.5 border rounded-lg text-xs bg-white" /><button type="button" onclick="addProdMat()" class="col-span-2 bg-rose-600 text-white rounded-lg text-xs font-bold">سحب</button></div><div id="po-mats-list" class="text-xs"></div></div><div class="bg-emerald-50/60 p-3 rounded-xl border border-emerald-200 space-y-2"><p class="text-xs font-bold text-emerald-800">ثانياً: المنتج التام الناتج</p><div class="grid grid-cols-12 gap-2"><select id="po-prod-select" class="col-span-7 px-2 py-2 border rounded-lg text-xs bg-white">${db.inventory.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')}</select><input type="number" id="po-prod-qty" min="0.01" step="0.01" required placeholder="الكمية المنتجة" class="col-span-5 px-2 py-2 border rounded-lg text-xs bg-white" /></div></div><div class="bg-amber-50/60 p-3 rounded-xl border gold-border space-y-2"><p class="text-xs font-bold text-amber-900">ثالثاً: هالك / كسر (اختياري)</p><div class="grid grid-cols-12 gap-2"><select id="po-scrap-select" class="col-span-7 px-2 py-1.5 border rounded-lg text-xs bg-white"><option value="">-- لا يوجد --</option>${db.materials.map(m=>`<option value="${m.id}">${m.name}</option>`).join('')}</select><input type="number" id="po-scrap-qty" min="0" step="0.01" placeholder="الوزن" class="col-span-5 px-2 py-1.5 border rounded-lg text-xs bg-white" /></div></div><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm">إلغاء</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">تنفيذ أمر التشغيل</button></div></form>`, 'max-w-2xl');
+      tempProdOutputs = [];
+      openModal('تسجيل أمر تشغيل / تصنيع جديد', `
+        <form onsubmit="saveProduction(event)" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <input type="date" id="po-date" value="${todayISO()}" required class="px-3 py-2 border rounded-xl text-sm" />
+            <input type="text" id="po-note" placeholder="ملاحظات" class="px-3 py-2 border rounded-xl text-sm" />
+          </div>
+          <div class="bg-rose-50/50 p-3 rounded-xl border border-rose-200 space-y-2">
+            <p class="text-xs font-bold text-rose-800">أولاً: الخامات المسحوبة</p>
+            <div class="grid grid-cols-12 gap-2">
+              <select id="po-mat-select" class="col-span-6 px-2 py-1.5 border rounded-lg text-xs bg-white">${db.materials.map(m=>`<option value="${m.id}">${m.name} (متاح: ${fmt(m.qty)})</option>`).join('')}</select>
+              <input type="number" id="po-mat-qty" min="0.01" step="0.01" placeholder="الكمية" class="col-span-4 px-2 py-1.5 border rounded-lg text-xs bg-white" />
+              <button type="button" onclick="addProdMat()" class="col-span-2 bg-rose-600 text-white rounded-lg text-xs font-bold">سحب</button>
+            </div>
+            <div id="po-mats-list" class="text-xs"></div>
+          </div>
+          <div class="bg-emerald-50/60 p-3 rounded-xl border border-emerald-200 space-y-2">
+            <p class="text-xs font-bold text-emerald-800">ثانياً: المنتجات التامة الناتجة (يمكنك إضافة أكثر من منتج)</p>
+            <div class="grid grid-cols-12 gap-2">
+              <select id="po-prod-select" class="col-span-6 px-2 py-1.5 border rounded-lg text-xs bg-white">${db.inventory.map(p=>`<option value="${p.id}">${p.name} (متاح: ${fmt(p.qty)})</option>`).join('')}</select>
+              <input type="number" id="po-prod-qty" min="0.01" step="0.01" placeholder="الكمية المنتجة" class="col-span-4 px-2 py-1.5 border rounded-lg text-xs bg-white" />
+              <button type="button" onclick="addProdOutput()" class="col-span-2 bg-emerald-600 text-white rounded-lg text-xs font-bold">إضافة</button>
+            </div>
+            <div id="po-prods-list" class="text-xs"></div>
+          </div>
+          <div class="bg-amber-50/60 p-3 rounded-xl border gold-border space-y-2">
+            <p class="text-xs font-bold text-amber-900">ثالثاً: هالك / كسر (اختياري)</p>
+            <div class="grid grid-cols-12 gap-2">
+              <select id="po-scrap-select" class="col-span-7 px-2 py-1.5 border rounded-lg text-xs bg-white"><option value="">-- لا يوجد --</option>${db.materials.map(m=>`<option value="${m.id}">${m.name}</option>`).join('')}</select>
+              <input type="number" id="po-scrap-qty" min="0" step="0.01" placeholder="الوزن" class="col-span-5 px-2 py-1.5 border rounded-lg text-xs bg-white" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">تنفيذ أمر التشغيل</button>
+          </div>
+        </form>`, 'max-w-2xl');
     }
     function addProdMat() {
       const matId = document.getElementById('po-mat-select').value;
@@ -923,21 +968,39 @@
       if (qty + used > Number(mat.qty)) { alert(`الكمية غير متوفرة! المتاح: ${fmt(mat.qty)}`); return; }
       tempProdMats.push({ matId: mat.id, name: mat.name, unit: mat.unit||'', qty });
       document.getElementById('po-mat-qty').value = '';
-      document.getElementById('po-mats-list').innerHTML = tempProdMats.map((it,i)=>`<div class="flex justify-between bg-white p-2 rounded border mb-1"><span>${it.name}: -${fmt(it.qty)}</span><button type="button" onclick="tempProdMats.splice(${i},1);this.parentElement.remove();" class="text-rose-500"><i class="fa-solid fa-trash"></i></button></div>`).join('');
+      renderProdMatsList();
+    }
+    function renderProdMatsList() {
+      document.getElementById('po-mats-list').innerHTML = tempProdMats.map((it,i)=>
+        `<div class="flex justify-between bg-white p-2 rounded border mb-1"><span>${it.name}: <b>-${fmt(it.qty)} ${it.unit}</b></span><button type="button" onclick="tempProdMats.splice(${i},1);renderProdMatsList();" class="text-rose-500"><i class="fa-solid fa-trash"></i></button></div>`
+      ).join('');
+    }
+    function addProdOutput() {
+      const prodId = document.getElementById('po-prod-select').value;
+      const qty = Number(document.getElementById('po-prod-qty').value)||0;
+      const prod = db.inventory.find(p => p.id === prodId);
+      if (!prod || qty <= 0) return;
+      tempProdOutputs.push({ prodId: prod.id, name: prod.name, unit: prod.unit||'', qty });
+      document.getElementById('po-prod-qty').value = '';
+      renderProdOutputsList();
+    }
+    function renderProdOutputsList() {
+      document.getElementById('po-prods-list').innerHTML = tempProdOutputs.map((it,i)=>
+        `<div class="flex justify-between bg-white p-2 rounded border mb-1"><span>${it.name}: <b class="text-emerald-700">+${fmt(it.qty)} ${it.unit}</b></span><button type="button" onclick="tempProdOutputs.splice(${i},1);renderProdOutputsList();" class="text-rose-500"><i class="fa-solid fa-trash"></i></button></div>`
+      ).join('');
     }
     function saveProduction(e) {
       e.preventDefault();
       if (tempProdMats.length === 0) { alert('أضف خامة واحدة على الأقل.'); return; }
-      const prod = db.inventory.find(p => p.id === document.getElementById('po-prod-select').value);
-      const prodQty = Number(document.getElementById('po-prod-qty').value)||0;
+      if (tempProdOutputs.length === 0) { alert('أضف منتجاً تاماً واحداً على الأقل.'); return; }
       const scrapMatId = document.getElementById('po-scrap-select').value || null;
       const scrapQty = Number(document.getElementById('po-scrap-qty').value)||0;
       const scrapMat = scrapMatId ? db.materials.find(m => m.id === scrapMatId) : null;
       tempProdMats.forEach(it => { const m = db.materials.find(x => x.id === it.matId); if (m) m.qty = Math.max(0, Number(m.qty) - it.qty); });
-      prod.qty = (Number(prod.qty)||0) + prodQty;
+      tempProdOutputs.forEach(it => { const p = db.inventory.find(x => x.id === it.prodId); if (p) p.qty = (Number(p.qty)||0) + it.qty; });
       if (scrapMat && scrapQty > 0) scrapMat.qty = (Number(scrapMat.qty)||0) + scrapQty;
       if (!db.production) db.production = [];
-      db.production.push({ id: uid(), number: 3001 + db.production.length, date: document.getElementById('po-date').value, materials: [...tempProdMats], productId: prod.id, productName: prod.name, productUnit: prod.unit||'', productQty: prodQty, scrapMatId, scrapMatName: scrapMat?scrapMat.name:'', scrapQty, note: document.getElementById('po-note').value.trim() });
+      db.production.push({ id: uid(), number: 3001 + db.production.length, date: document.getElementById('po-date').value, materials: [...tempProdMats], products: [...tempProdOutputs], scrapMatId, scrapMatName: scrapMat?scrapMat.name:'', scrapQty, note: document.getElementById('po-note').value.trim() });
       saveDB(); closeModal();
     }
     function deleteProduction(id) {
@@ -946,7 +1009,8 @@
       const po = (db.production||[]).find(x => x.id === id);
       if (!po) return;
       (po.materials||[]).forEach(it => { const m = db.materials.find(x => x.id === it.matId); if (m) m.qty = Number(m.qty) + it.qty; });
-      const p = db.inventory.find(x => x.id === po.productId); if (p) p.qty = Math.max(0, Number(p.qty) - po.productQty);
+      const prodsList = po.products && po.products.length > 0 ? po.products : [{ prodId: po.productId, qty: po.productQty }];
+      prodsList.forEach(it => { const p = db.inventory.find(x => x.id === it.prodId); if (p) p.qty = Math.max(0, Number(p.qty) - it.qty); });
       if (po.scrapMatId && po.scrapQty > 0) { const s = db.materials.find(x => x.id === po.scrapMatId); if (s) s.qty = Math.max(0, Number(s.qty) - po.scrapQty); }
       db.production = db.production.filter(x => x.id !== id); saveDB();
     }
