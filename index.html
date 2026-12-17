@@ -23,7 +23,6 @@
     .btn-gold { background: linear-gradient(135deg, #e6be44 0%, #c59b27 100%); color: #09090b; font-weight: 700; }
     .btn-gold:hover { background: linear-gradient(135deg, #f5d061 0%, #d4af37 100%); }
     .nav-active { background: linear-gradient(135deg, #e6be44 0%, #c59b27 100%); color: #09090b !important; box-shadow: 0 4px 14px rgba(212, 175, 55, 0.25); }
-    /* Custom Scrollbar for Sidebar */
     aside nav::-webkit-scrollbar { width: 5px; }
     aside nav::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.35); border-radius: 10px; }
     @media print {
@@ -34,6 +33,33 @@
   </style>
 </head>
 <body class="text-zinc-900">
+
+  <!-- FULL-SCREEN LOCK OVERLAY -->
+  <div id="lock-screen" class="no-print fixed inset-0 z-[100] bg-black/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-md black-gold-card rounded-3xl p-8 text-center shadow-2xl border-2 border-amber-500/50">
+      <div class="w-40 mx-auto mb-4 rounded-xl overflow-hidden border border-amber-500/40 bg-black p-1.5 shadow-lg">
+        <img src="LOGO.PNG" alt="AL-MAGIC Logo" class="w-full h-auto object-contain mx-auto"
+             onerror="this.style.display='none'; document.getElementById('lock-logo-fallback').style.display='flex';" />
+        <div id="lock-logo-fallback" style="display:none;" class="h-16 items-center justify-center bg-black rounded-lg">
+          <span class="text-2xl font-extrabold gold-text tracking-wider">AL-MAGIC</span>
+        </div>
+      </div>
+      <h2 class="text-xl font-extrabold gold-text mb-1">شركة الماجيك لصناعة البلاستيك</h2>
+      <p id="lock-reason" class="text-xs text-zinc-400 mb-6">البرنامج مقفل — أدخل كلمة المرور للمتابعة</p>
+
+      <form onsubmit="unlockApp(event)" class="space-y-4">
+        <div class="relative">
+          <input type="password" id="lock-password-input" autocomplete="off" placeholder="أدخل كلمة المرور..."
+                 class="w-full px-4 py-3 text-center tracking-widest text-lg bg-zinc-900 border border-amber-500/40 rounded-xl text-amber-300 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+        <p id="lock-error" class="text-xs text-rose-400 font-bold hidden">كلمة المرور غير صحيحة!</p>
+        <button type="submit" class="w-full py-3 rounded-xl btn-gold text-sm shadow-lg flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-lock-open"></i> فتح البرنامج
+        </button>
+      </form>
+      <p class="text-[11px] text-zinc-500 mt-5"><i class="fa-regular fa-clock ml-1"></i> يتم قفل البرنامج تلقائياً بعد 5 دقائق من عدم الاستخدام</p>
+    </div>
+  </div>
 
   <div class="min-h-screen flex flex-col md:flex-row">
     <!-- Sidebar (Black & Gold Theme) -->
@@ -84,8 +110,11 @@
         </button>
       </nav>
 
-      <!-- Backup, Password & Clear -->
+      <!-- Lock, Backup, Password & Clear -->
       <div class="p-3 border-t border-amber-500/20 space-y-2 bg-black/50">
+        <button onclick="lockApp('تم قفل البرنامج يدوياً')" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-bold text-amber-300 transition">
+          <i class="fa-solid fa-shield-halved"></i> قفل البرنامج الآن
+        </button>
         <button onclick="openChangePasswordModal()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-amber-500/30 text-xs font-semibold text-amber-400 transition">
           <i class="fa-solid fa-lock"></i> تغيير كلمة المرور
         </button>
@@ -382,8 +411,11 @@
   <script>
     const STORAGE_KEY = 'magic_accounting_v5_ledger';
     const PASSWORD_KEY = 'magic_company_admin_pass';
+    const AUTO_LOCK_MS = 5 * 60 * 1000; // 5 minutes
     let currentTreasuryFilter = 'all';
     let currentReport = 'customers';
+    let idleTimer = null;
+    let isLocked = true;
 
     // Password helper (Default: 1234)
     const getAdminPassword = () => localStorage.getItem(PASSWORD_KEY) || '1234';
@@ -396,6 +428,47 @@
       }
       return true;
     };
+
+    // Full-Screen Lock & Auto-Lock after 5 minutes of inactivity
+    function lockApp(reason = 'البرنامج مقفل — أدخل كلمة المرور للمتابعة') {
+      isLocked = true;
+      clearTimeout(idleTimer);
+      document.getElementById('lock-reason').textContent = reason;
+      document.getElementById('lock-password-input').value = '';
+      document.getElementById('lock-error').classList.add('hidden');
+      const ls = document.getElementById('lock-screen');
+      ls.classList.remove('hidden');
+      ls.classList.add('flex');
+      setTimeout(() => document.getElementById('lock-password-input')?.focus(), 100);
+    }
+
+    function unlockApp(e) {
+      e.preventDefault();
+      const entered = document.getElementById('lock-password-input').value;
+      if (entered !== getAdminPassword()) {
+        document.getElementById('lock-error').classList.remove('hidden');
+        document.getElementById('lock-password-input').value = '';
+        document.getElementById('lock-password-input').focus();
+        return;
+      }
+      isLocked = false;
+      const ls = document.getElementById('lock-screen');
+      ls.classList.add('hidden');
+      ls.classList.remove('flex');
+      resetIdleTimer();
+    }
+
+    function resetIdleTimer() {
+      if (isLocked) return;
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        lockApp('تم قفل البرنامج تلقائياً لعدم الاستخدام لمدة 5 دقائق');
+      }, AUTO_LOCK_MS);
+    }
+
+    ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => {
+      window.addEventListener(evt, resetIdleTimer, { passive: true });
+    });
 
     function openChangePasswordModal() {
       openModal('تغيير كلمة المرور', `
@@ -1580,6 +1653,7 @@
     }
 
     refreshCurrentViews();
+    lockApp('البرنامج مقفل — أدخل كلمة المرور للدخول');
   </script>
 </body>
 </html>
