@@ -1688,13 +1688,14 @@
             </div>
           </div>
           <div class="bg-zinc-50 p-3 rounded-xl border gold-border space-y-2">
-            <p class="text-xs font-bold text-zinc-800">إضافة صنف من المخزن:</p>
+            <p class="text-xs font-bold text-zinc-800">إضافة صنف من المخزن (يمكنك تعديل السعر كما تريد):</p>
             <div class="grid grid-cols-12 gap-2">
-              <select id="inv-prod" class="col-span-6 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none">
-                ${db.inventory.map(p => `<option value="${p.id}">${p.name} (متاح: ${p.qty} | ${fmt(p.price)} ج.م)</option>`).join('')}
+              <select id="inv-prod" onchange="onSelectInvProd()" class="col-span-5 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none bg-white">
+                ${db.inventory.map(p => `<option value="${p.id}" data-price="${p.price}">${p.name} (متاح: ${p.qty})</option>`).join('')}
               </select>
-              <input type="number" id="inv-qty" min="1" step="1" value="1" placeholder="الكمية" class="col-span-3 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none" />
-              <button type="button" onclick="addInvItem()" class="col-span-3 btn-gold rounded-lg text-xs font-bold">إضافة</button>
+              <input type="number" id="inv-qty" min="0.01" step="0.01" value="1" placeholder="الكمية" class="col-span-2 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none bg-white" />
+              <input type="number" id="inv-price" min="0" step="0.01" value="${db.inventory[0]?.price || 0}" placeholder="السعر" class="col-span-3 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none bg-white" />
+              <button type="button" onclick="addInvItem()" class="col-span-2 btn-gold rounded-lg text-xs font-bold">إضافة</button>
             </div>
             <div id="inv-items-list" class="text-xs mt-2"></div>
           </div>
@@ -1722,13 +1723,19 @@
       `, 'max-w-2xl');
     }
 
+    function onSelectInvProd() {
+      const sel = document.getElementById('inv-prod');
+      document.getElementById('inv-price').value = sel.options[sel.selectedIndex]?.dataset?.price || 0;
+    }
+
     function addInvItem() {
       const prodId = document.getElementById('inv-prod').value;
       const qty = Number(document.getElementById('inv-qty').value) || 0;
+      const price = Number(document.getElementById('inv-price').value) || 0;
       const prod = db.inventory.find(p => p.id === prodId);
       if (!prod || qty <= 0) return;
       if (qty > Number(prod.qty)) { alert(`الكمية المطلوبة غير متوفرة! المتاح حالياً: ${prod.qty}`); return; }
-      tempInvoiceItems.push({ prodId: prod.id, name: prod.name, qty, price: Number(prod.price), total: qty * Number(prod.price) });
+      tempInvoiceItems.push({ prodId: prod.id, name: prod.name, qty, price, total: qty * price });
       renderInvItems();
     }
     function removeInvItem(idx) { tempInvoiceItems.splice(idx, 1); renderInvItems(); }
@@ -1847,7 +1854,7 @@
             <p class="text-xs font-bold text-zinc-800">إضافة خامة لفاتورة المشتريات (ستُضاف تلقائياً لرصيد الخامات):</p>
             <div class="grid grid-cols-12 gap-2">
               <select id="pur-mat" onchange="onSelectPurMat()" class="col-span-5 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none bg-white">${db.materials.map(m => `<option value="${m.id}" data-price="${m.price}">${m.name} (حالياً: ${m.qty})</option>`).join('')}</select>
-              <input type="number" id="pur-qty" min="1" step="1" value="1" placeholder="الكمية" class="col-span-2 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none bg-white" />
+              <input type="number" id="pur-qty" min="0.01" step="0.01" value="1" placeholder="الكمية" class="col-span-2 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none bg-white" />
               <input type="number" id="pur-price" min="0" step="0.01" value="${db.materials[0]?.price || 0}" placeholder="السعر" class="col-span-3 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none bg-white" />
               <button type="button" onclick="addPurItem()" class="col-span-2 btn-gold rounded-lg text-xs font-bold">إضافة</button>
             </div>
