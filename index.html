@@ -157,9 +157,9 @@
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div class="bg-white rounded-2xl p-5 shadow-sm border gold-border">
               <h3 class="font-bold text-zinc-900 mb-3 flex items-center gap-2">
-                <i class="fa-solid fa-vault text-amber-600"></i> ملخص الخزينة
+                <i class="fa-solid fa-vault text-amber-600"></i> ملخص الخزينة والمحافظ
               </h3>
-              <div class="grid grid-cols-2 gap-3" id="dashboard-treasury-summary"></div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="dashboard-treasury-summary"></div>
             </div>
             <div class="bg-white rounded-2xl p-5 shadow-sm border gold-border">
               <h3 class="font-bold text-zinc-900 mb-3 flex items-center gap-2">
@@ -299,12 +299,13 @@
 
         <!-- 6. TREASURY -->
         <section id="sec-treasury" class="app-section hidden space-y-4">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="treasury-cards"></div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="treasury-cards"></div>
           <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
             <div class="flex flex-wrap items-center gap-2">
               <button onclick="setTreasuryFilter('all')" id="tfilter-all" class="tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold btn-gold">الكل</button>
               <button onclick="setTreasuryFilter('cash')" id="tfilter-cash" class="tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700 hover:bg-zinc-200">نقدياً (كاش)</button>
               <button onclick="setTreasuryFilter('vodafone')" id="tfilter-vodafone" class="tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700 hover:bg-zinc-200">محفظة فودافون كاش</button>
+              <button onclick="setTreasuryFilter('etisalat')" id="tfilter-etisalat" class="tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700 hover:bg-zinc-200">محفظة اتصالات كاش</button>
             </div>
             <button onclick="openTreasuryModal()" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
               <i class="fa-solid fa-plus"></i> تسجيل حركة جديدة
@@ -449,6 +450,12 @@
 
     const getAdminPassword = () => MASTER_PASSWORD;
 
+    const walletLabel = (w) => w === 'cash' ? 'نقدياً (كاش)' : (w === 'vodafone' ? 'فودافون كاش' : 'اتصالات كاش');
+    const walletShort = (w) => w === 'cash' ? 'كاش' : (w === 'vodafone' ? 'فودافون' : 'اتصالات');
+    const walletBadgeClass = (w) => w === 'cash'
+      ? 'bg-zinc-900 text-amber-400'
+      : (w === 'vodafone' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700');
+
     // تنظيف كلمة المرور (تحويل الأرقام العربية لإنجليزية + إزالة المسافات)
     function normalizePass(str) {
       if (!str) return '';
@@ -557,7 +564,7 @@
       suppliers: ['إدارة الموردين', 'إضافة، تعديل، تسجيل سداد، وعرض كشف حساب كل مورد'],
       inventory: ['المخزن (المنتجات التامة)', 'متابعة الكميات المتاحة والأسعار وقيمة المخزون'],
       materials: ['إدارة الخامات', 'متابعة أرصدة الخامات والأوزان والتكاليف'],
-      treasury: ['يومية الخزينة', 'متابعة النقدية (كاش) ومحفظة فودافون كاش'],
+      treasury: ['يومية الخزينة', 'متابعة النقدية (كاش)، فودافون كاش، واتصالات كاش'],
       invoices: ['فواتير المبيعات', 'إنشاء فواتير مربوطة تلقائياً بالمخزن والعملاء والخزينة'],
       purchases: ['فواتير المشتريات (خامات)', 'تضيف الكمية للخامات والمبلغ للموردين وتُسجل بالخزينة'],
       audit: ['الجرد الشامل وصافي الربح', 'جرد العملاء والمصنعية والموردين والمخزن والخامات وحساب صافي الربح'],
@@ -598,16 +605,22 @@
     }
 
     function getTreasuryTotals() {
-      let cashIn = 0, cashOut = 0, vfIn = 0, vfOut = 0;
+      let cashIn = 0, cashOut = 0, vfIn = 0, vfOut = 0, etIn = 0, etOut = 0;
       db.treasury.forEach(t => {
         const amt = Number(t.amount) || 0;
         if (t.wallet === 'cash') {
           if (t.type === 'in') cashIn += amt; else cashOut += amt;
-        } else {
+        } else if (t.wallet === 'vodafone') {
           if (t.type === 'in') vfIn += amt; else vfOut += amt;
+        } else if (t.wallet === 'etisalat') {
+          if (t.type === 'in') etIn += amt; else etOut += amt;
         }
       });
-      return { cashIn, cashOut, cashNet: cashIn - cashOut, vfIn, vfOut, vfNet: vfIn - vfOut };
+      return {
+        cashIn, cashOut, cashNet: cashIn - cashOut,
+        vfIn, vfOut, vfNet: vfIn - vfOut,
+        etIn, etOut, etNet: etIn - etOut
+      };
     }
 
     function renderDashboard() {
@@ -616,7 +629,7 @@
       const totalSuppBal = db.suppliers.reduce((s, x) => s + (Number(x.balance) || 0), 0);
       const invVal = db.inventory.reduce((s, i) => s + (Number(i.qty) * Number(i.price)), 0);
       const matVal = db.materials.reduce((s, m) => s + (Number(m.qty) * Number(m.price)), 0);
-      const { cashNet, vfNet } = getTreasuryTotals();
+      const { cashNet, vfNet, etNet } = getTreasuryTotals();
 
       const kpis = [
         { label: 'أرصدة العملاء', val: fmt(totalCustBal) + ' ج.م', icon: 'fa-users', sub: `${db.customers.length} عميل` },
@@ -640,12 +653,16 @@
 
       document.getElementById('dashboard-treasury-summary').innerHTML = `
         <div class="p-4 rounded-xl bg-zinc-950 text-white border border-amber-500/40">
-          <p class="text-xs font-bold text-amber-400"><i class="fa-solid fa-money-bill-wave ml-1"></i> الخزينة النقدية (كاش)</p>
+          <p class="text-xs font-bold text-amber-400"><i class="fa-solid fa-money-bill-wave ml-1"></i> كاش</p>
           <p class="text-lg font-extrabold mt-1">${fmt(cashNet)} ج.م</p>
         </div>
         <div class="p-4 rounded-xl bg-zinc-950 text-white border border-amber-500/40">
-          <p class="text-xs font-bold text-amber-400"><i class="fa-solid fa-mobile-screen-button ml-1"></i> محفظة فودافون كاش</p>
+          <p class="text-xs font-bold text-amber-400"><i class="fa-solid fa-mobile-screen-button ml-1"></i> فودافون كاش</p>
           <p class="text-lg font-extrabold mt-1">${fmt(vfNet)} ج.م</p>
+        </div>
+        <div class="p-4 rounded-xl bg-zinc-950 text-white border border-emerald-500/40">
+          <p class="text-xs font-bold text-emerald-400"><i class="fa-solid fa-wallet ml-1"></i> اتصالات كاش</p>
+          <p class="text-lg font-extrabold mt-1">${fmt(etNet)} ج.م</p>
         </div>
       `;
 
@@ -817,6 +834,7 @@
             <select name="wallet" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none">
               <option value="cash">نقدياً (كاش)</option>
               <option value="vodafone">محفظة فودافون كاش</option>
+              <option value="etisalat">محفظة اتصالات كاش</option>
             </select>
           </div>` : ''}
           <div>
@@ -930,7 +948,7 @@
         txs.forEach((x, idx) => {
           const typeLabel = x.debit ? (m.isDebitSide ? 'عليه' : 'له') : (m.isDebitSide ? 'مدفوع' : 'مسدد');
           const amt = x.debit ? fmt(x.debit) : fmt(x.credit);
-          const w = x.wallet ? ` (${x.wallet === 'cash' ? 'كاش' : 'فودافون'})` : '';
+          const w = x.wallet ? ` (${walletShort(x.wallet)})` : '';
           lines.push(`${idx + 1}. [${x.date}] ${x.desc}${w} — ${typeLabel}: ${amt} ج.م`);
         });
       }
@@ -1010,7 +1028,7 @@
       let running = 0;
       const rows = txs.map(x => {
         running += (x.debit - x.credit);
-        const wBadge = x.wallet ? ` <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100">${x.wallet === 'cash' ? 'كاش' : 'فودافون'}</span>` : '';
+        const wBadge = x.wallet ? ` <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100">${walletShort(x.wallet)}</span>` : '';
         const delBtn = x.source === 'manual'
           ? `<button onclick="deletePartyTx('${x.id}')" class="no-print text-rose-500 hover:text-rose-700"><i class="fa-solid fa-trash"></i></button>`
           : `<span class="text-[10px] text-zinc-400">فاتورة</span>`;
@@ -1189,6 +1207,16 @@
             <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800"><p class="text-rose-400">إجمالي المنصرف</p><p class="font-bold text-sm mt-0.5">${fmt(t.vfOut)} ج.م</p></div>
           </div>
         </div>
+        <div class="black-gold-card rounded-2xl p-5 shadow-md text-white">
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="font-bold text-emerald-400"><i class="fa-solid fa-wallet ml-1"></i> محفظة اتصالات كاش</h4>
+            <span class="text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold px-2.5 py-1 rounded-full">الرصيد: ${fmt(t.etNet)} ج.م</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800"><p class="text-emerald-400">إجمالي الوارد</p><p class="font-bold text-sm mt-0.5">${fmt(t.etIn)} ج.م</p></div>
+            <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800"><p class="text-rose-400">إجمالي المنصرف</p><p class="font-bold text-sm mt-0.5">${fmt(t.etOut)} ج.م</p></div>
+          </div>
+        </div>
       `;
 
       const list = [...db.treasury].reverse().filter(x => currentTreasuryFilter === 'all' || x.wallet === currentTreasuryFilter);
@@ -1201,8 +1229,8 @@
         <tr class="hover:bg-amber-50/40">
           <td class="p-3 text-zinc-600">${x.date}</td>
           <td class="p-3">
-            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${x.wallet === 'cash' ? 'bg-zinc-900 text-amber-400' : 'bg-rose-100 text-rose-700'}">
-              ${x.wallet === 'cash' ? 'نقدياً (كاش)' : 'فودافون كاش'}
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${walletBadgeClass(x.wallet)}">
+              ${walletLabel(x.wallet)}
             </span>
           </td>
           <td class="p-3 font-bold ${x.type === 'in' ? 'text-emerald-600' : 'text-rose-600'}">${x.type === 'in' ? 'وارد (+)' : 'منصرف (-)'}</td>
@@ -1230,6 +1258,7 @@
               <select name="wallet" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none">
                 <option value="cash" ${item.wallet === 'cash' ? 'selected' : ''}>نقدياً (كاش)</option>
                 <option value="vodafone" ${item.wallet === 'vodafone' ? 'selected' : ''}>محفظة فودافون كاش</option>
+                <option value="etisalat" ${item.wallet === 'etisalat' ? 'selected' : ''}>محفظة اتصالات كاش</option>
               </select>
             </div>
           </div>
@@ -1334,7 +1363,14 @@
           <div class="grid grid-cols-3 gap-3">
             <div><label class="block text-xs font-bold text-zinc-600 mb-1">خصم (ج.م)</label><input type="number" step="0.01" id="inv-discount" value="0" oninput="calcInvTotals()" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div>
             <div><label class="block text-xs font-bold text-zinc-600 mb-1">المدفوع الآن (ج.م)</label><input type="number" step="0.01" id="inv-paid" value="0" oninput="calcInvTotals()" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div>
-            <div><label class="block text-xs font-bold text-zinc-600 mb-1">طريقة الدفع</label><select id="inv-wallet" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none"><option value="cash">نقدياً (كاش)</option><option value="vodafone">فودافون كاش</option></select></div>
+            <div>
+              <label class="block text-xs font-bold text-zinc-600 mb-1">طريقة الدفع</label>
+              <select id="inv-wallet" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none">
+                <option value="cash">نقدياً (كاش)</option>
+                <option value="vodafone">فودافون كاش</option>
+                <option value="etisalat">اتصالات كاش</option>
+              </select>
+            </div>
           </div>
           <div class="bg-zinc-950 text-amber-400 p-3 rounded-xl flex justify-between items-center text-sm font-bold border border-amber-500/40">
             <span>الصافي: <span id="inv-total-txt">0.00</span> ج.م</span>
@@ -1427,7 +1463,7 @@
             <p>الإجمالي الفرعي: <b>${fmt(inv.subtotal)} ج.م</b></p>
             <p>الخصم: <b>${fmt(inv.discount)} ج.م</b></p>
             <p class="text-sm text-zinc-900">الصافي: <b>${fmt(inv.total)} ج.م</b></p>
-            <p class="text-emerald-700">المدفوع: <b>${fmt(inv.paid)} ج.م</b> (${inv.wallet === 'cash' ? 'كاش' : 'فودافون كاش'})</p>
+            <p class="text-emerald-700">المدفوع: <b>${fmt(inv.paid)} ج.م</b> (${walletLabel(inv.wallet)})</p>
             <p class="text-rose-600">المتبقي (آجل): <b>${fmt(inv.remaining)} ج.م</b></p>
           </div>
           <div class="no-print flex justify-end gap-2"><button onclick="window.print()" class="px-4 py-2 bg-zinc-950 text-amber-400 rounded-xl text-xs font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة</button></div>
@@ -1483,7 +1519,14 @@
           <div class="grid grid-cols-3 gap-3">
             <div><label class="block text-xs font-bold text-zinc-600 mb-1">خصم (ج.م)</label><input type="number" step="0.01" id="pur-discount" value="0" oninput="calcPurTotals()" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div>
             <div><label class="block text-xs font-bold text-zinc-600 mb-1">المدفوع للمورد (ج.م)</label><input type="number" step="0.01" id="pur-paid" value="0" oninput="calcPurTotals()" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div>
-            <div><label class="block text-xs font-bold text-zinc-600 mb-1">طريقة الدفع</label><select id="pur-wallet" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none"><option value="cash">نقدياً (كاش)</option><option value="vodafone">فودافون كاش</option></select></div>
+            <div>
+              <label class="block text-xs font-bold text-zinc-600 mb-1">طريقة الدفع</label>
+              <select id="pur-wallet" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none">
+                <option value="cash">نقدياً (كاش)</option>
+                <option value="vodafone">فودافون كاش</option>
+                <option value="etisalat">اتصالات كاش</option>
+              </select>
+            </div>
           </div>
           <div class="bg-zinc-950 text-amber-400 p-3 rounded-xl flex justify-between items-center text-sm font-bold border border-amber-500/40">
             <span>الصافي: <span id="pur-total-txt">0.00</span> ج.م</span>
@@ -1580,7 +1623,7 @@
             <p>الإجمالي الفرعي: <b>${fmt(p.subtotal)} ج.م</b></p>
             <p>الخصم: <b>${fmt(p.discount)} ج.م</b></p>
             <p class="text-sm text-zinc-900">الصافي: <b>${fmt(p.total)} ج.م</b></p>
-            <p class="text-emerald-700">المدفوع: <b>${fmt(p.paid)} ج.م</b> (${p.wallet === 'cash' ? 'كاش' : 'فودافون كاش'})</p>
+            <p class="text-emerald-700">المدفوع: <b>${fmt(p.paid)} ج.م</b> (${walletLabel(p.wallet)})</p>
             <p class="text-rose-600">المتبقي للمورد: <b>${fmt(p.remaining)} ج.م</b></p>
           </div>
           <div class="no-print flex justify-end gap-2"><button onclick="window.print()" class="px-4 py-2 bg-zinc-950 text-amber-400 rounded-xl text-xs font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة</button></div>
@@ -1600,8 +1643,8 @@
       const suppTotal = db.suppliers.reduce((s, x) => s + (Number(x.balance) || 0), 0);
       const invTotal = db.inventory.reduce((s, i) => s + (Number(i.qty) * Number(i.price)), 0);
       const matTotal = db.materials.reduce((s, m) => s + (Number(m.qty) * Number(m.price)), 0);
-      const { cashNet, vfNet } = getTreasuryTotals();
-      const totalTreasury = cashNet + vfNet;
+      const { cashNet, vfNet, etNet } = getTreasuryTotals();
+      const totalTreasury = cashNet + vfNet + etNet;
       const netPosition = (custTotal + mfgTotal + invTotal + matTotal + totalTreasury) - suppTotal;
 
       const periodTreasury = db.treasury.filter(t => inRange(t.date));
@@ -1633,7 +1676,7 @@
               <div class="bg-zinc-50 border p-2 rounded-lg"><span class="text-zinc-500">المصنعية:</span> <b class="text-zinc-900">${fmt(mfgTotal)}</b></div>
               <div class="bg-zinc-50 border p-2 rounded-lg"><span class="text-zinc-500">المخزن:</span> <b class="text-zinc-900">${fmt(invTotal)}</b></div>
               <div class="bg-zinc-50 border p-2 rounded-lg"><span class="text-zinc-500">الخامات:</span> <b class="text-zinc-900">${fmt(matTotal)}</b></div>
-              <div class="bg-zinc-50 border p-2 rounded-lg"><span class="text-zinc-500">الخزينة:</span> <b class="text-emerald-700">${fmt(totalTreasury)}</b></div>
+              <div class="bg-zinc-50 border p-2 rounded-lg"><span class="text-zinc-500">الخزينة والمحافظ:</span> <b class="text-emerald-700">${fmt(totalTreasury)}</b></div>
               <div class="bg-rose-50 border border-rose-200 p-2 rounded-lg"><span class="text-rose-600">يُخصم الموردين:</span> <b class="text-rose-700">${fmt(suppTotal)}</b></div>
             </div>
           </div>
@@ -1747,11 +1790,13 @@
           <tbody>${db.materials.map(m => `<tr><td class="p-2 border">${m.name}</td><td class="p-2 border">${m.qty}</td><td class="p-2 border">${fmt(m.price)}</td><td class="p-2 border font-bold">${fmt(m.qty * m.price)}</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-zinc-400">لا توجد بيانات</td></tr>'}</tbody></table>`;
       } else if (rep === 'treasury') {
         const t = getTreasuryTotals();
-        el.innerHTML = `<h3 class="text-lg font-bold mb-4">تقرير حركة الخزينة</h3>
-          <div class="grid grid-cols-2 gap-4 mb-4">
-            <div class="p-4 bg-zinc-950 text-white rounded-xl border border-amber-500/40"><b class="text-amber-400">نقداً (كاش)</b><p>وارد: ${fmt(t.cashIn)} | منصرف: ${fmt(t.cashOut)}</p><p class="font-bold mt-1">الصافي: ${fmt(t.cashNet)} ج.م</p></div>
-            <div class="p-4 bg-zinc-950 text-white rounded-xl border border-amber-500/40"><b class="text-amber-400">فودافون كاش</b><p>وارد: ${fmt(t.vfIn)} | منصرف: ${fmt(t.vfOut)}</p><p class="font-bold mt-1">الصافي: ${fmt(t.vfNet)} ج.م</p></div>
-          </div>`;
+        el.innerHTML = `<h3 class="text-lg font-bold mb-4">تقرير حركة الخزينة والمحافظ</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <div class="p-4 bg-zinc-950 text-white rounded-xl border border-amber-500/40"><b class="text-amber-400">نقداً (كاش)</b><p class="text-xs mt-1">وارد: ${fmt(t.cashIn)} | منصرف: ${fmt(t.cashOut)}</p><p class="font-bold mt-1">الصافي: ${fmt(t.cashNet)} ج.م</p></div>
+            <div class="p-4 bg-zinc-950 text-white rounded-xl border border-amber-500/40"><b class="text-amber-400">فودافون كاش</b><p class="text-xs mt-1">وارد: ${fmt(t.vfIn)} | منصرف: ${fmt(t.vfOut)}</p><p class="font-bold mt-1">الصافي: ${fmt(t.vfNet)} ج.م</p></div>
+            <div class="p-4 bg-zinc-950 text-white rounded-xl border border-emerald-500/40"><b class="text-emerald-400">اتصالات كاش</b><p class="text-xs mt-1">وارد: ${fmt(t.etIn)} | منصرف: ${fmt(t.etOut)}</p><p class="font-bold mt-1">الصافي: ${fmt(t.etNet)} ج.م</p></div>
+          </div>
+          <p class="font-extrabold text-zinc-900 text-base">إجمالي السيولة الكلي: ${fmt(t.cashNet + t.vfNet + t.etNet)} ج.م</p>`;
       } else if (rep === 'sales') {
         const tot = db.invoices.reduce((s, x) => s + Number(x.total), 0);
         const paid = db.invoices.reduce((s, x) => s + Number(x.paid), 0);
