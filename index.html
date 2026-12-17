@@ -416,7 +416,7 @@
         <!-- 7. SALES INVOICES -->
         <section id="sec-invoices" class="app-section hidden space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
-            <p class="text-sm text-zinc-600">الفاتورة تخصم تلقائياً من <b>المخزن</b>، وتضيف المتبقي على <b>العميل</b>، وتسجل المدفوع في <b>الخزينة</b>.</p>
+            <p class="text-sm text-zinc-600">الفاتورة تخصم تلقائياً من <b>المخزن</b>، وتضيف المتبقي على <b>العميل</b>، وتسجل المدفوع في <b>الخزينة</b> (أو اختر <b>بيع نقدي سريع</b> بدون حساب عميل).</p>
             <button onclick="openInvoiceModal()" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
               <i class="fa-solid fa-file-circle-plus"></i> فاتورة مبيعات جديدة
             </button>
@@ -577,7 +577,6 @@
     let isLocked = true;
     let isCloudLoaded = false;
 
-    // Active User State (Admin or Custom User)
     let currentUser = { role: 'admin', name: 'المدير العام', sections: 'all' };
 
     const ALL_SECTIONS = [
@@ -656,16 +655,11 @@
 
       document.querySelectorAll('#sidebar-nav .nav-btn').forEach(btn => {
         const sec = btn.dataset.section;
-        if (sec === 'users') {
-          btn.style.display = isAdmin() ? '' : 'none';
-        } else if (isAdmin() || (Array.isArray(currentUser.sections) && currentUser.sections.includes(sec))) {
-          btn.style.display = '';
-        } else {
-          btn.style.display = 'none';
-        }
+        if (sec === 'users') btn.style.display = isAdmin() ? '' : 'none';
+        else if (isAdmin() || (Array.isArray(currentUser.sections) && currentUser.sections.includes(sec))) btn.style.display = '';
+        else btn.style.display = 'none';
       });
 
-      // Jump to first allowed section
       const firstAllowed = isAdmin() ? 'dashboard' : (currentUser.sections && currentUser.sections[0] ? currentUser.sections[0] : null);
       if (firstAllowed) showSection(firstAllowed);
       refreshCurrentViews();
@@ -770,7 +764,7 @@
       materials: ['إدارة الخامات', 'متابعة أرصدة الخامات والأوزان والتكاليف'],
       production: ['أوامر التشغيل والتصنيع', 'سحب الخامات وإضافة المنتجات التامة تلقائياً في المخزن'],
       treasury: ['يومية الخزينة', 'متابعة النقدية (كاش)، فودافون كاش، واتصالات كاش'],
-      invoices: ['فواتير المبيعات', 'إنشاء فواتير مربوطة تلقائياً بالمخزن والعملاء والخزينة'],
+      invoices: ['فواتير المبيعات', 'إنشاء فواتير مربوطة تلقائياً بالمخزن والعملاء والخزينة (مع بيع نقدي سريع)'],
       purchases: ['فواتير المشتريات (خامات)', 'تضيف الكمية للخامات والمبلغ للموردين وتُسجل بالخزينة'],
       audit: ['الجرد الشامل وصافي الربح', 'جرد العملاء والمصنعية والموردين والشركاء والمخزن والخامات وحساب صافي الربح'],
       reports: ['التقارير الشاملة', 'تقارير جاهزة للعرض والطباعة'],
@@ -810,7 +804,6 @@
       overlay.classList.add('hidden'); overlay.classList.remove('flex');
     }
 
-    // USERS MANAGEMENT (ADMIN ONLY)
     function renderUsers() {
       const tbody = document.getElementById('users-tbody');
       if (!tbody) return;
@@ -1309,9 +1302,63 @@
       }).join('');
     }
     function openInvoiceModal() {
-      if (db.customers.length === 0 || db.inventory.length === 0) { alert('برجاء إضافة عميل ومنتج أولاً.'); return; }
+      if (db.inventory.length === 0) { alert('برجاء إضافة منتج في المخزن أولاً.'); return; }
       tempInvoiceItems = [];
-      openModal('إنشاء فاتورة مبيعات جديدة', `<form onsubmit="saveInvoice(event)" class="space-y-4"><div class="grid grid-cols-2 gap-3"><select id="inv-customer" required class="px-3 py-2 border rounded-xl text-sm">${db.customers.map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select><input type="date" id="inv-date" value="${todayISO()}" required class="px-3 py-2 border rounded-xl text-sm" /></div><div class="bg-zinc-50 p-3 rounded-xl border gold-border space-y-2"><p class="text-xs font-bold">إضافة صنف (يمكنك تعديل السعر كما تريد):</p><div class="grid grid-cols-12 gap-2"><select id="inv-prod" onchange="onSelectInvProd()" class="col-span-5 px-2 py-1.5 border rounded-lg text-xs bg-white">${db.inventory.map(p=>`<option value="${p.id}" data-price="${p.price}">${p.name} (متاح: ${p.qty})</option>`).join('')}</select><input type="number" id="inv-qty" min="0.01" step="0.01" value="1" placeholder="الكمية" class="col-span-2 px-2 py-1.5 border rounded-lg text-xs bg-white" /><input type="number" id="inv-price" min="0" step="0.01" value="${db.inventory[0]?.price||0}" placeholder="السعر" class="col-span-3 px-2 py-1.5 border rounded-lg text-xs bg-white" /><button type="button" onclick="addInvItem()" class="col-span-2 btn-gold rounded-lg text-xs font-bold">إضافة</button></div><div id="inv-items-list" class="text-xs mt-2"></div></div><div class="grid grid-cols-3 gap-3"><input type="number" step="0.01" id="inv-discount" value="0" oninput="calcInvTotals()" placeholder="خصم" class="px-3 py-2 border rounded-xl text-sm" /><input type="number" step="0.01" id="inv-paid" value="0" oninput="calcInvTotals()" placeholder="المدفوع" class="px-3 py-2 border rounded-xl text-sm" /><select id="inv-wallet" class="px-3 py-2 border rounded-xl text-sm"><option value="cash">كاش</option><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option></select></div><div class="bg-zinc-950 text-amber-400 p-3 rounded-xl flex justify-between text-sm font-bold"><span>الصافي: <span id="inv-total-txt">0.00</span> ج.م</span><span class="text-rose-400">المتبقي: <span id="inv-rem-txt">0.00</span> ج.م</span></div><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm">إلغاء</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ الفاتورة</button></div></form>`, 'max-w-2xl');
+      openModal('إنشاء فاتورة مبيعات جديدة', `
+        <form onsubmit="saveInvoice(event)" class="space-y-4">
+          <div class="bg-amber-50/70 p-2.5 rounded-xl border gold-border flex items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-xs font-bold text-zinc-900 cursor-pointer">
+              <input type="checkbox" id="inv-is-cash" onchange="toggleCashSaleMode()" class="w-4 h-4 accent-amber-600" />
+              <span>بيع نقدي سريع (بدون فتح حساب عميل)</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div id="inv-cust-select-wrap">
+              <select id="inv-customer" class="w-full px-3 py-2 border rounded-xl text-sm">
+                ${db.customers.length ? db.customers.map(c=>`<option value="${c.id}">${c.name}</option>`).join('') : '<option value="">-- لا يوجد عملاء --</option>'}
+              </select>
+            </div>
+            <div id="inv-cust-cash-wrap" class="hidden">
+              <input type="text" id="inv-cash-name" placeholder="اسم المشتري (اختياري)" class="w-full px-3 py-2 border rounded-xl text-sm bg-white" />
+            </div>
+            <input type="date" id="inv-date" value="${todayISO()}" required class="px-3 py-2 border rounded-xl text-sm" />
+          </div>
+          <div class="bg-zinc-50 p-3 rounded-xl border gold-border space-y-2">
+            <p class="text-xs font-bold">إضافة صنف (يمكنك تعديل السعر كما تريد):</p>
+            <div class="grid grid-cols-12 gap-2">
+              <select id="inv-prod" onchange="onSelectInvProd()" class="col-span-5 px-2 py-1.5 border rounded-lg text-xs bg-white">${db.inventory.map(p=>`<option value="${p.id}" data-price="${p.price}">${p.name} (متاح: ${p.qty})</option>`).join('')}</select>
+              <input type="number" id="inv-qty" min="0.01" step="0.01" value="1" placeholder="الكمية" class="col-span-2 px-2 py-1.5 border rounded-lg text-xs bg-white" />
+              <input type="number" id="inv-price" min="0" step="0.01" value="${db.inventory[0]?.price||0}" placeholder="السعر" class="col-span-3 px-2 py-1.5 border rounded-lg text-xs bg-white" />
+              <button type="button" onclick="addInvItem()" class="col-span-2 btn-gold rounded-lg text-xs font-bold">إضافة</button>
+            </div>
+            <div id="inv-items-list" class="text-xs mt-2"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <input type="number" step="0.01" id="inv-discount" value="0" oninput="calcInvTotals()" placeholder="خصم" class="px-3 py-2 border rounded-xl text-sm" />
+            <input type="number" step="0.01" id="inv-paid" value="0" oninput="calcInvTotals()" placeholder="المدفوع" class="px-3 py-2 border rounded-xl text-sm" />
+            <select id="inv-wallet" class="px-3 py-2 border rounded-xl text-sm">
+              <option value="cash">كاش</option>
+              <option value="vodafone">فودافون كاش</option>
+              <option value="etisalat">اتصالات كاش</option>
+            </select>
+          </div>
+          <div class="bg-zinc-950 text-amber-400 p-3 rounded-xl flex justify-between text-sm font-bold">
+            <span>الصافي: <span id="inv-total-txt">0.00</span> ج.م</span>
+            <span class="text-rose-400">المتبقي: <span id="inv-rem-txt">0.00</span> ج.م</span>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ الفاتورة</button>
+          </div>
+        </form>`, 'max-w-2xl');
+    }
+    function toggleCashSaleMode() {
+      const isCash = document.getElementById('inv-is-cash')?.checked;
+      document.getElementById('inv-cust-select-wrap').classList.toggle('hidden', isCash);
+      document.getElementById('inv-cust-cash-wrap').classList.toggle('hidden', !isCash);
+      const paidInp = document.getElementById('inv-paid');
+      if (paidInp) paidInp.readOnly = isCash;
+      calcInvTotals();
     }
     function onSelectInvProd() { const s = document.getElementById('inv-prod'); document.getElementById('inv-price').value = s.options[s.selectedIndex]?.dataset?.price || 0; }
     function addInvItem() {
@@ -1330,25 +1377,51 @@
     function calcInvTotals() {
       const sub = tempInvoiceItems.reduce((s, it) => s + it.total, 0);
       const total = Math.max(0, sub - (Number(document.getElementById('inv-discount')?.value)||0));
+      const isCash = document.getElementById('inv-is-cash')?.checked;
+      const paidInp = document.getElementById('inv-paid');
+      if (isCash && paidInp) paidInp.value = total.toFixed(2);
+      const paid = Number(paidInp?.value)||0;
       document.getElementById('inv-total-txt').textContent = fmt(total);
-      document.getElementById('inv-rem-txt').textContent = fmt(Math.max(0, total - (Number(document.getElementById('inv-paid')?.value)||0)));
+      document.getElementById('inv-rem-txt').textContent = fmt(Math.max(0, total - paid));
     }
     function saveInvoice(e) {
-      e.preventDefault(); if (tempInvoiceItems.length === 0) { alert('أضف صنف واحد على الأقل.'); return; }
-      const cust = db.customers.find(c => c.id === document.getElementById('inv-customer').value);
+      e.preventDefault();
+      if (tempInvoiceItems.length === 0) { alert('أضف صنف واحد على الأقل.'); return; }
+      const isCash = document.getElementById('inv-is-cash')?.checked;
       const date = document.getElementById('inv-date').value;
       const discount = Number(document.getElementById('inv-discount').value)||0;
-      const paid = Number(document.getElementById('inv-paid').value)||0;
       const wallet = document.getElementById('inv-wallet').value;
       const subtotal = tempInvoiceItems.reduce((s, it) => s + it.total, 0);
       const total = Math.max(0, subtotal - discount);
-      const remaining = Math.max(0, total - paid);
+
+      let cust = null;
+      let customerId = '';
+      let customerName = '';
+      let paid = Number(document.getElementById('inv-paid').value)||0;
+      let remaining = Math.max(0, total - paid);
+
+      if (isCash) {
+        const cashName = (document.getElementById('inv-cash-name')?.value || '').trim();
+        customerId = 'cash_sale';
+        customerName = cashName ? `${cashName} (نقدي)` : 'عميل نقدي (كاش)';
+        paid = total;
+        remaining = 0;
+      } else {
+        cust = db.customers.find(c => c.id === document.getElementById('inv-customer').value);
+        if (!cust) { alert('اختر عميل أو فعّل خيار «بيع نقدي سريع».'); return; }
+        customerId = cust.id;
+        customerName = cust.name;
+      }
+
       const invNum = 1001 + db.invoices.length;
       tempInvoiceItems.forEach(it => { const p = db.inventory.find(x => x.id === it.prodId); if (p) p.qty = Math.max(0, Number(p.qty) - it.qty); });
       if (cust && remaining > 0) cust.balance = (Number(cust.balance)||0) + remaining;
       let treasuryId = null;
-      if (paid > 0) { treasuryId = uid(); db.treasury.push({ id: treasuryId, date, wallet, type: 'in', amount: paid, note: `تحصيل فاتورة مبيعات #${invNum} - ${cust?cust.name:''}` }); }
-      db.invoices.push({ id: uid(), number: invNum, date, customerId: cust?cust.id:'', customerName: cust?cust.name:'', items: [...tempInvoiceItems], subtotal, discount, total, paid, remaining, wallet, treasuryId });
+      if (paid > 0) {
+        treasuryId = uid();
+        db.treasury.push({ id: treasuryId, date, wallet, type: 'in', amount: paid, note: `تحصيل فاتورة مبيعات #${invNum} - ${customerName}` });
+      }
+      db.invoices.push({ id: uid(), number: invNum, date, customerId, customerName, items: [...tempInvoiceItems], subtotal, discount, total, paid, remaining, wallet, treasuryId, isCash });
       saveDB(); closeModal();
     }
     function deleteInvoice(id) {
