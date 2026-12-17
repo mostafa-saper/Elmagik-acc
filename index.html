@@ -104,6 +104,9 @@
         <button data-section="materials" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
           <i class="fa-solid fa-cubes w-5 text-center"></i> الخامات
         </button>
+        <button data-section="production" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
+          <i class="fa-solid fa-gears w-5 text-center"></i> أوامر التشغيل والتصنيع
+        </button>
         <button data-section="treasury" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
           <i class="fa-solid fa-vault w-5 text-center"></i> يومية الخزينة
         </button>
@@ -259,9 +262,14 @@
         <section id="sec-inventory" class="app-section hidden space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
             <input type="text" id="search-inventory" oninput="renderInventory()" placeholder="ابحث عن صنف في المخزن..." class="w-full sm:w-72 px-4 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            <button onclick="openStockModal('inventory')" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
-              <i class="fa-solid fa-plus"></i> إضافة منتج
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openProductionModal()" class="px-4 py-2 bg-zinc-950 hover:bg-zinc-800 text-amber-400 border border-amber-500/40 text-sm font-bold rounded-xl flex items-center gap-2 transition shadow">
+                <i class="fa-solid fa-gears"></i> أمر تشغيل / تصنيع
+              </button>
+              <button onclick="openStockModal('inventory')" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
+                <i class="fa-solid fa-plus"></i> إضافة منتج
+              </button>
+            </div>
           </div>
           <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto">
             <table class="w-full text-sm text-right">
@@ -285,9 +293,14 @@
         <section id="sec-materials" class="app-section hidden space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
             <input type="text" id="search-materials" oninput="renderMaterials()" placeholder="ابحث عن خامة..." class="w-full sm:w-72 px-4 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            <button onclick="openStockModal('materials')" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
-              <i class="fa-solid fa-plus"></i> إضافة خامة
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openProductionModal()" class="px-4 py-2 bg-zinc-950 hover:bg-zinc-800 text-amber-400 border border-amber-500/40 text-sm font-bold rounded-xl flex items-center gap-2 transition shadow">
+                <i class="fa-solid fa-gears"></i> أمر تشغيل / تصنيع
+              </button>
+              <button onclick="openStockModal('materials')" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
+                <i class="fa-solid fa-plus"></i> إضافة خامة
+              </button>
+            </div>
           </div>
           <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto">
             <table class="w-full text-sm text-right">
@@ -303,6 +316,33 @@
                 </tr>
               </thead>
               <tbody id="materials-tbody" class="divide-y divide-zinc-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 5B. PRODUCTION ORDERS -->
+        <section id="sec-production" class="app-section hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
+            <p class="text-sm text-zinc-600">يسحب <b>الخامات</b> تلقائياً من المخزن ويضيف <b>المنتج التام</b> (والكسر إن وجد) بضغطة واحدة.</p>
+            <button onclick="openProductionModal()" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
+              <i class="fa-solid fa-gears"></i> أمر تشغيل جديد
+            </button>
+          </div>
+          <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto">
+            <table class="w-full text-sm text-right">
+              <thead class="bg-zinc-950 text-amber-400">
+                <tr>
+                  <th class="p-3 font-bold">رقم الأمر</th>
+                  <th class="p-3 font-bold">التاريخ</th>
+                  <th class="p-3 font-bold">الخامات المسحوبة</th>
+                  <th class="p-3 font-bold">المنتج التام الناتج</th>
+                  <th class="p-3 font-bold">الكمية المنتجة</th>
+                  <th class="p-3 font-bold">الهالك / الكسر</th>
+                  <th class="p-3 font-bold">ملاحظات</th>
+                  <th class="p-3 font-bold text-center">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="production-tbody" class="divide-y divide-zinc-100"></tbody>
             </table>
           </div>
         </section>
@@ -573,14 +613,15 @@
 
     const emptyDB = () => ({
       customers: [], manufacturing: [], suppliers: [], inventory: [], materials: [],
-      treasury: [], invoices: [], purchases: [], partyTx: []
+      production: [], treasury: [], invoices: [], purchases: [], partyTx: []
     });
 
     const hasAnyData = (d) => {
       if (!d) return false;
       return (d.customers?.length || 0) + (d.manufacturing?.length || 0) + (d.suppliers?.length || 0) +
-             (d.inventory?.length || 0) + (d.materials?.length || 0) + (d.treasury?.length || 0) +
-             (d.invoices?.length || 0) + (d.purchases?.length || 0) + (d.partyTx?.length || 0) > 0;
+             (d.inventory?.length || 0) + (d.materials?.length || 0) + (d.production?.length || 0) +
+             (d.treasury?.length || 0) + (d.invoices?.length || 0) + (d.purchases?.length || 0) +
+             (d.partyTx?.length || 0) > 0;
     };
 
     let db = (() => {
@@ -623,7 +664,6 @@
           setSyncStatus('error', 'خطأ في قراءة البيانات');
         }
       } else {
-        // أول مرة: إذا كان هناك بيانات محلية على هذا الجهاز ارفعها تلقائياً للسحابة
         isCloudLoaded = true;
         if (hasAnyData(db)) {
           saveDB(false);
@@ -651,6 +691,7 @@
       suppliers: ['إدارة الموردين', 'إضافة، تعديل، تسجيل سداد، وعرض كشف حساب كل مورد'],
       inventory: ['المخزن (المنتجات التامة)', 'متابعة الكميات المتاحة والأسعار وقيمة المخزون'],
       materials: ['إدارة الخامات', 'متابعة أرصدة الخامات والأوزان والتكاليف'],
+      production: ['أوامر التشغيل والتصنيع', 'سحب الخامات وإضافة المنتجات التامة تلقائياً في المخزن'],
       treasury: ['يومية الخزينة', 'متابعة النقدية (كاش)، فودافون كاش، واتصالات كاش'],
       invoices: ['فواتير المبيعات', 'إنشاء فواتير مربوطة تلقائياً بالمخزن والعملاء والخزينة'],
       purchases: ['فواتير المشتريات (خامات)', 'تضيف الكمية للخامات والمبلغ للموردين وتُسجل بالخزينة'],
@@ -1215,7 +1256,7 @@
             </div>
             <div>
               <label class="block text-xs font-bold text-zinc-600 mb-1">الكمية / الوزن *</label>
-              <input type="number" step="1" name="qty" required value="${item.qty}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" />
+              <input type="number" step="0.01" name="qty" required value="${item.qty}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" />
             </div>
           </div>
           <div>
@@ -1256,6 +1297,221 @@
       db[type] = db[type].filter(x => x.id !== id);
       saveDB();
     }
+
+    // ==================== PRODUCTION ORDERS ====================
+    let tempProdMats = [];
+
+    function renderProduction() {
+      const tbody = document.getElementById('production-tbody');
+      if (!tbody) return;
+      const list = db.production || [];
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-zinc-400">لا توجد أوامر تشغيل مسجلة حتى الآن</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = [...list].reverse().map(po => {
+        const matsTxt = (po.materials || []).map(m => `${m.name} (${fmt(m.qty)} ${m.unit || ''})`).join(' ، ');
+        const scrapTxt = po.scrapQty > 0
+          ? `${fmt(po.scrapQty)} كجم${po.scrapMatName ? ' ← ' + po.scrapMatName : ''}`
+          : '-';
+        return `
+          <tr class="hover:bg-amber-50/40">
+            <td class="p-3 font-bold text-zinc-900">#${po.number}</td>
+            <td class="p-3 text-zinc-600">${po.date}</td>
+            <td class="p-3 text-xs text-rose-700 font-semibold">${matsTxt}</td>
+            <td class="p-3 font-bold text-zinc-900">${po.productName}</td>
+            <td class="p-3 font-extrabold text-emerald-700">+${fmt(po.productQty)} ${po.productUnit || ''}</td>
+            <td class="p-3 text-xs text-amber-700 font-semibold">${scrapTxt}</td>
+            <td class="p-3 text-xs text-zinc-500">${po.note || '-'}</td>
+            <td class="p-3 text-center">
+              <button onclick="deleteProduction('${po.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold" title="حذف وإرجاع الأرصدة">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openProductionModal() {
+      if (db.materials.length === 0 || db.inventory.length === 0) {
+        alert('برجاء إضافة خامة واحدة على الأقل ومنتج تام واحد على الأقل أولاً قبل إنشاء أمر تشغيل.');
+        return;
+      }
+      tempProdMats = [];
+      openModal('تسجيل أمر تشغيل / تصنيع جديد', `
+        <form onsubmit="saveProduction(event)" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-zinc-600 mb-1">تاريخ التشغيل *</label>
+              <input type="date" id="po-date" value="${todayISO()}" required class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-zinc-600 mb-1">ملاحظات (اختياري)</label>
+              <input type="text" id="po-note" placeholder="مثال: وردية الصبح / ماكينة 1" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" />
+            </div>
+          </div>
+
+          <!-- Raw Materials Pulled -->
+          <div class="bg-rose-50/50 p-3 rounded-xl border border-rose-200 space-y-2">
+            <p class="text-xs font-bold text-rose-800"><i class="fa-solid fa-arrow-down-long ml-1"></i> أولاً: الخامات المسحوبة من المخزن</p>
+            <div class="grid grid-cols-12 gap-2">
+              <select id="po-mat-select" class="col-span-6 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none bg-white">
+                ${db.materials.map(m => `<option value="${m.id}">${m.name} (متاح: ${fmt(m.qty)} ${m.unit || ''})</option>`).join('')}
+              </select>
+              <input type="number" id="po-mat-qty" min="0.01" step="0.01" placeholder="الكمية المسحوبة" class="col-span-4 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none bg-white" />
+              <button type="button" onclick="addProdMat()" class="col-span-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold">سحب</button>
+            </div>
+            <div id="po-mats-list" class="text-xs mt-2">
+              <p class="text-zinc-400">لم يتم تحديد خامات مسحوبة بعد</p>
+            </div>
+          </div>
+
+          <!-- Finished Product Output -->
+          <div class="bg-emerald-50/60 p-3 rounded-xl border border-emerald-200 space-y-2">
+            <p class="text-xs font-bold text-emerald-800"><i class="fa-solid fa-arrow-up-long ml-1"></i> ثانياً: المنتج التام الناتج (يُضاف للمخزن)</p>
+            <div class="grid grid-cols-12 gap-2">
+              <select id="po-prod-select" class="col-span-7 px-2 py-2 border border-zinc-300 rounded-lg text-xs outline-none bg-white">
+                ${db.inventory.map(p => `<option value="${p.id}">${p.name} (حالياً: ${fmt(p.qty)} ${p.unit || ''})</option>`).join('')}
+              </select>
+              <input type="number" id="po-prod-qty" min="0.01" step="0.01" required placeholder="الكمية المنتجة" class="col-span-5 px-2 py-2 border border-zinc-300 rounded-lg text-xs outline-none bg-white" />
+            </div>
+          </div>
+
+          <!-- Optional Scrap / Regrind -->
+          <div class="bg-amber-50/60 p-3 rounded-xl border gold-border space-y-2">
+            <p class="text-xs font-bold text-amber-900"><i class="fa-solid fa-recycle ml-1"></i> ثالثاً: هالك / كسر مصنع (اختياري)</p>
+            <div class="grid grid-cols-12 gap-2">
+              <select id="po-scrap-select" class="col-span-7 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none bg-white">
+                <option value="">-- لا يوجد إضافة كسر --</option>
+                ${db.materials.map(m => `<option value="${m.id}">${m.name} (حالياً: ${fmt(m.qty)} ${m.unit || ''})</option>`).join('')}
+              </select>
+              <input type="number" id="po-scrap-qty" min="0" step="0.01" placeholder="وزن الكسر (كجم)" class="col-span-5 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none bg-white" />
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-zinc-700 text-sm font-semibold">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm"><i class="fa-solid fa-check ml-1"></i> تنفيذ أمر التشغيل</button>
+          </div>
+        </form>
+      `, 'max-w-2xl');
+    }
+
+    function addProdMat() {
+      const matId = document.getElementById('po-mat-select').value;
+      const qty = Number(document.getElementById('po-mat-qty').value) || 0;
+      const mat = db.materials.find(m => m.id === matId);
+      if (!mat || qty <= 0) {
+        alert('برجاء كتابة كمية صحيحة أكبر من صفر.');
+        return;
+      }
+      const alreadyUsed = tempProdMats.filter(x => x.matId === matId).reduce((s, x) => s + x.qty, 0);
+      if (qty + alreadyUsed > Number(mat.qty)) {
+        alert(`الكمية المطلوبة غير متوفرة! المتاح من (${mat.name}): ${fmt(mat.qty)} ${mat.unit || ''}`);
+        return;
+      }
+      tempProdMats.push({ matId: mat.id, name: mat.name, unit: mat.unit || '', qty });
+      document.getElementById('po-mat-qty').value = '';
+      renderProdMats();
+    }
+
+    function removeProdMat(idx) {
+      tempProdMats.splice(idx, 1);
+      renderProdMats();
+    }
+
+    function renderProdMats() {
+      const el = document.getElementById('po-mats-list');
+      if (!el) return;
+      el.innerHTML = tempProdMats.length === 0
+        ? '<p class="text-zinc-400">لم يتم تحديد خامات مسحوبة بعد</p>'
+        : tempProdMats.map((it, i) => `
+            <div class="flex justify-between items-center bg-white p-2 rounded-lg border border-rose-200 mb-1">
+              <span><b>${it.name}</b> — سيتم خصم: <b class="text-rose-600">${fmt(it.qty)} ${it.unit}</b></span>
+              <button type="button" onclick="removeProdMat(${i})" class="text-rose-500 hover:text-rose-700"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          `).join('');
+    }
+
+    function saveProduction(e) {
+      e.preventDefault();
+      if (tempProdMats.length === 0) {
+        alert('برجاء إضافة خامة واحدة على الأقل للسحب من المخزن.');
+        return;
+      }
+      const date = document.getElementById('po-date').value;
+      const note = document.getElementById('po-note').value.trim();
+      const prodId = document.getElementById('po-prod-select').value;
+      const prodQty = Number(document.getElementById('po-prod-qty').value) || 0;
+      const prod = db.inventory.find(p => p.id === prodId);
+
+      const scrapMatId = document.getElementById('po-scrap-select').value || null;
+      const scrapQty = Number(document.getElementById('po-scrap-qty').value) || 0;
+      const scrapMat = scrapMatId ? db.materials.find(m => m.id === scrapMatId) : null;
+
+      if (!prod || prodQty <= 0) {
+        alert('برجاء اختيار المنتج التام وإدخال كمية منتجة صحيحة.');
+        return;
+      }
+
+      // خصم الخامات المسحوبة
+      tempProdMats.forEach(it => {
+        const mat = db.materials.find(m => m.id === it.matId);
+        if (mat) mat.qty = Math.max(0, Number(mat.qty) - it.qty);
+      });
+
+      // إضافة المنتج التام
+      prod.qty = (Number(prod.qty) || 0) + prodQty;
+
+      // إضافة الكسر / الهالك إن وجد
+      if (scrapMat && scrapQty > 0) {
+        scrapMat.qty = (Number(scrapMat.qty) || 0) + scrapQty;
+      }
+
+      if (!db.production) db.production = [];
+      const orderNum = 3001 + db.production.length;
+      db.production.push({
+        id: uid(),
+        number: orderNum,
+        date,
+        materials: [...tempProdMats],
+        productId: prod.id,
+        productName: prod.name,
+        productUnit: prod.unit || '',
+        productQty: prodQty,
+        scrapMatId: scrapMat ? scrapMat.id : null,
+        scrapMatName: scrapMat ? scrapMat.name : '',
+        scrapQty: scrapMat ? scrapQty : 0,
+        note
+      });
+
+      saveDB();
+      closeModal();
+      alert(`تم تنفيذ أمر التشغيل #${orderNum} وتحديث أرصدة الخامات والمخزن بنجاح!`);
+    }
+
+    function deleteProduction(id) {
+      if (!requirePassword('حذف أمر تشغيل')) return;
+      if (!confirm('سيتم حذف أمر التشغيل وإرجاع الخامات المسحوبة للمخزن وخصم المنتج التام. هل أنت متأكد؟')) return;
+      const po = (db.production || []).find(x => x.id === id);
+      if (!po) return;
+
+      (po.materials || []).forEach(it => {
+        const mat = db.materials.find(m => m.id === it.matId);
+        if (mat) mat.qty = (Number(mat.qty) || 0) + it.qty;
+      });
+      const prod = db.inventory.find(p => p.id === po.productId);
+      if (prod) prod.qty = Math.max(0, Number(prod.qty) - po.productQty);
+      if (po.scrapMatId && po.scrapQty > 0) {
+        const scrapMat = db.materials.find(m => m.id === po.scrapMatId);
+        if (scrapMat) scrapMat.qty = Math.max(0, Number(scrapMat.qty) - po.scrapQty);
+      }
+
+      db.production = db.production.filter(x => x.id !== id);
+      saveDB();
+    }
+    // =========================================================
 
     function setTreasuryFilter(f) {
       currentTreasuryFilter = f;
@@ -1939,6 +2195,7 @@
       renderSuppliers();
       renderInventory();
       renderMaterials();
+      renderProduction();
       renderTreasury();
       renderInvoices();
       renderPurchases();
