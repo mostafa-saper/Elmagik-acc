@@ -6,8 +6,10 @@
   <title>شركة الماجيك لصناعة البلاستيك</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- html2canvas for converting statement to image -->
+  <!-- html2canvas for converting statement/audit to image -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- jsPDF for exporting PDF and sharing on WhatsApp -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <!-- Google Font: Cairo -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -471,9 +473,14 @@
               </div>
               <button onclick="resetAuditDates()" class="px-3 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-bold">كل المدة</button>
             </div>
-            <button onclick="window.print()" class="px-4 py-2 bg-zinc-950 hover:bg-zinc-800 text-amber-400 border border-amber-500/40 text-sm font-semibold rounded-xl flex items-center gap-2">
-              <i class="fa-solid fa-print"></i> طباعة الجرد الشامل
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="sendAuditPdfWhatsApp(this)" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl flex items-center gap-2 shadow">
+                <i class="fa-brands fa-whatsapp text-base"></i> إرسال الجرد PDF واتساب
+              </button>
+              <button onclick="window.print()" class="px-4 py-2 bg-zinc-950 hover:bg-zinc-800 text-amber-400 border border-amber-500/40 text-sm font-semibold rounded-xl flex items-center gap-2">
+                <i class="fa-solid fa-print"></i> طباعة الجرد الشامل
+              </button>
+            </div>
           </div>
           <div id="audit-content" class="print-area space-y-5"></div>
         </section>
@@ -1207,9 +1214,11 @@
     }
 
     function resetAuditDates() { document.getElementById('audit-from').value=''; document.getElementById('audit-to').value=''; renderAudit(); }
+
     function renderAudit() {
-      const from = document.getElementById('audit-from')?.value||'', to = document.getElementById('audit-to')?.value||'';
+      const from = document.getElementById('audit-from')?.value || '', to = document.getElementById('audit-to')?.value || '';
       const inRange = (d) => (!from || d >= from) && (!to || d <= to);
+
       const custTotal = db.customers.reduce((s,c)=>s+(Number(c.balance)||0),0);
       const mfgTotal = db.manufacturing.reduce((s,c)=>s+(Number(c.balance)||0),0);
       const partTotal = (db.partners||[]).reduce((s,c)=>s+(Number(c.balance)||0),0);
@@ -1218,10 +1227,145 @@
       const matTotal = db.materials.reduce((s,m)=>s+(Number(m.qty)*Number(m.price)),0);
       const { cashNet, vfNet, etNet } = getTreasuryTotals();
       const totalTreasury = cashNet + vfNet + etNet;
-      const netPosition = (custTotal + mfgTotal + partTotal + invTotal + matTotal + totalTreasury) - suppTotal;
+      const totalAssets = custTotal + mfgTotal + partTotal + invTotal + matTotal + totalTreasury;
+      const netPosition = totalAssets - suppTotal;
+
+      const periodSales = db.invoices.filter(i=>inRange(i.date)).reduce((s,i)=>s+(Number(i.total)||0),0);
+      const periodPurchases = db.purchases.filter(p=>inRange(p.date)).reduce((s,p)=>s+(Number(p.total)||0),0);
       const periodIn = db.treasury.filter(t=>inRange(t.date)&&t.type==='in').reduce((s,t)=>s+(Number(t.amount)||0),0);
       const periodOut = db.treasury.filter(t=>inRange(t.date)&&t.type==='out').reduce((s,t)=>s+(Number(t.amount)||0),0);
-      document.getElementById('audit-content').innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-4"><div class="black-gold-card text-white rounded-2xl p-5"><p class="text-xs text-amber-300">صافي التدفق النقدي</p><p class="text-2xl font-extrabold mt-1 gold-text">${fmt(periodIn-periodOut)} ج.م</p><div class="grid grid-cols-2 gap-2 mt-3 text-xs"><div class="bg-zinc-900 p-2 rounded">الوارد: ${fmt(periodIn)}</div><div class="bg-zinc-900 p-2 rounded">المنصرف: ${fmt(periodOut)}</div></div></div><div class="bg-white rounded-2xl p-5 border gold-border"><p class="text-xs text-zinc-500 font-bold">صافي المركز المالي العام</p><p class="text-2xl font-extrabold mt-1">${fmt(netPosition)} ج.م</p><p class="text-xs text-zinc-600 mt-2">العملاء: ${fmt(custTotal)} | المصنعية: ${fmt(mfgTotal)} | الشركاء: ${fmt(partTotal)} | المخزن: ${fmt(invTotal+matTotal)} | الخزينة: ${fmt(totalTreasury)} | يُخصم الموردين: ${fmt(suppTotal)}</p></div></div>`;
+      const netCashFlow = periodIn - periodOut;
+
+      const periodLabel = (from || to) ? `الفترة من ${from || 'البداية'} إلى ${to || 'اليوم'}` : 'كل المدة حتى تاريخه';
+
+      document.getElementById('audit-content').innerHTML = `
+        <div class="bg-white rounded-2xl p-6 border-2 border-amber-500/40 shadow-sm space-y-6">
+          <div class="flex items-center justify-between bg-zinc-950 text-white p-5 rounded-xl border border-amber-500/40">
+            <div>
+              <h3 class="text-xl font-extrabold text-amber-400">شركة الماجيك لصناعة البلاستيك</h3>
+              <p class="text-xs text-zinc-300 mt-1">تقرير الجرد الشامل وصافي الربح والمركز المالي</p>
+              <p class="text-[11px] text-amber-300/80 mt-0.5">${periodLabel} — تاريخ الطباعة: ${todayISO()}</p>
+            </div>
+            <img src="LOGO.PNG" alt="AL-MAGIC" class="h-14 w-auto object-contain rounded bg-black p-1" onerror="this.style.display='none'" />
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="black-gold-card text-white rounded-2xl p-5">
+              <p class="text-xs text-amber-300 font-bold">صافي التدفق النقدي (الوارد − المنصرف)</p>
+              <p class="text-2xl font-extrabold mt-1 gold-text">${fmt(netCashFlow)} ج.م</p>
+              <div class="grid grid-cols-2 gap-2 mt-3 text-xs">
+                <div class="bg-zinc-900 p-2.5 rounded-lg border border-emerald-500/30">الوارد: <b class="text-emerald-400">${fmt(periodIn)} ج.م</b></div>
+                <div class="bg-zinc-900 p-2.5 rounded-lg border border-rose-500/30">المنصرف: <b class="text-rose-400">${fmt(periodOut)} ج.م</b></div>
+              </div>
+              <div class="grid grid-cols-2 gap-2 mt-2 text-xs">
+                <div class="bg-zinc-900 p-2.5 rounded-lg">إجمالي المبيعات: <b class="text-amber-300">${fmt(periodSales)} ج.م</b></div>
+                <div class="bg-zinc-900 p-2.5 rounded-lg">إجمالي المشتريات: <b class="text-amber-300">${fmt(periodPurchases)} ج.م</b></div>
+              </div>
+            </div>
+            <div class="bg-zinc-50 rounded-2xl p-5 border-2 border-amber-500/40 flex flex-col justify-between">
+              <div>
+                <p class="text-xs text-zinc-500 font-bold">صافي المركز المالي العام (الأصول − الالتزامات)</p>
+                <p class="text-3xl font-extrabold text-zinc-900 mt-1">${fmt(netPosition)} ج.م</p>
+              </div>
+              <div class="grid grid-cols-2 gap-2 mt-3 text-xs">
+                <div class="bg-white p-2.5 rounded-lg border">إجمالي ما لنا (الأصول): <b class="text-emerald-700">${fmt(totalAssets)} ج.م</b></div>
+                <div class="bg-white p-2.5 rounded-lg border">إجمالي ما علينا (الموردين): <b class="text-rose-600">${fmt(suppTotal)} ج.م</b></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center text-xs">
+            <div class="bg-zinc-50 p-3 rounded-xl border gold-border"><p class="text-zinc-500 font-bold">العملاء</p><p class="text-sm font-extrabold text-zinc-900 mt-1">${fmt(custTotal)} ج.م</p></div>
+            <div class="bg-zinc-50 p-3 rounded-xl border gold-border"><p class="text-zinc-500 font-bold">المصنعية</p><p class="text-sm font-extrabold text-zinc-900 mt-1">${fmt(mfgTotal)} ج.م</p></div>
+            <div class="bg-amber-50 p-3 rounded-xl border gold-border"><p class="text-amber-900 font-bold">الشركاء (عليهم)</p><p class="text-sm font-extrabold text-amber-900 mt-1">${fmt(partTotal)} ج.م</p></div>
+            <div class="bg-zinc-50 p-3 rounded-xl border gold-border"><p class="text-zinc-500 font-bold">المخزن (منتجات)</p><p class="text-sm font-extrabold text-zinc-900 mt-1">${fmt(invTotal)} ج.م</p></div>
+            <div class="bg-zinc-50 p-3 rounded-xl border gold-border"><p class="text-zinc-500 font-bold">الخامات</p><p class="text-sm font-extrabold text-zinc-900 mt-1">${fmt(matTotal)} ج.م</p></div>
+            <div class="bg-rose-50 p-3 rounded-xl border border-rose-200"><p class="text-rose-700 font-bold">الموردين (علينا)</p><p class="text-sm font-extrabold text-rose-700 mt-1">${fmt(suppTotal)} ج.م</p></div>
+          </div>
+
+          <div class="bg-zinc-950 text-white p-4 rounded-xl border border-amber-500/40 grid grid-cols-1 sm:grid-cols-4 gap-3 text-center text-xs">
+            <div><p class="text-zinc-400">الخزينة (كاش)</p><p class="text-sm font-extrabold text-amber-400 mt-0.5">${fmt(cashNet)} ج.م</p></div>
+            <div><p class="text-zinc-400">فودافون كاش</p><p class="text-sm font-extrabold text-rose-400 mt-0.5">${fmt(vfNet)} ج.م</p></div>
+            <div><p class="text-zinc-400">اتصالات كاش</p><p class="text-sm font-extrabold text-emerald-400 mt-0.5">${fmt(etNet)} ج.م</p></div>
+            <div class="border-r border-zinc-800"><p class="text-zinc-300 font-bold">إجمالي السيولة</p><p class="text-base font-extrabold gold-text mt-0.5">${fmt(totalTreasury)} ج.م</p></div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <div class="border rounded-xl overflow-hidden">
+              <div class="bg-zinc-950 text-amber-400 p-2.5 font-bold flex justify-between"><span>تفصيل أرصدة العملاء</span><span>${fmt(custTotal)} ج.م</span></div>
+              <table class="w-full text-right"><tbody>${db.customers.length ? db.customers.map(c=>`<tr class="border-b"><td class="p-2 font-semibold">${c.name}</td><td class="p-2 text-left font-bold ${Number(c.balance)>0?'text-rose-600':'text-emerald-600'}">${fmt(c.balance)} ج.م</td></tr>`).join('') : '<tr><td class="p-3 text-center text-zinc-400">لا يوجد</td></tr>'}</tbody></table>
+            </div>
+            <div class="border rounded-xl overflow-hidden">
+              <div class="bg-zinc-950 text-amber-400 p-2.5 font-bold flex justify-between"><span>تفصيل عملاء المصنعية</span><span>${fmt(mfgTotal)} ج.م</span></div>
+              <table class="w-full text-right"><tbody>${db.manufacturing.length ? db.manufacturing.map(c=>`<tr class="border-b"><td class="p-2 font-semibold">${c.name}</td><td class="p-2 text-left font-bold ${Number(c.balance)>0?'text-rose-600':'text-emerald-600'}">${fmt(c.balance)} ج.م</td></tr>`).join('') : '<tr><td class="p-3 text-center text-zinc-400">لا يوجد</td></tr>'}</tbody></table>
+            </div>
+            <div class="border rounded-xl overflow-hidden">
+              <div class="bg-zinc-950 text-amber-400 p-2.5 font-bold flex justify-between"><span>تفصيل أرصدة الشركاء (عليهم)</span><span>${fmt(partTotal)} ج.م</span></div>
+              <table class="w-full text-right"><tbody>${(db.partners||[]).length ? (db.partners||[]).map(c=>`<tr class="border-b"><td class="p-2 font-semibold">${c.name}</td><td class="p-2 text-left font-bold text-amber-800">${fmt(c.balance)} ج.م</td></tr>`).join('') : '<tr><td class="p-3 text-center text-zinc-400">لا يوجد</td></tr>'}</tbody></table>
+            </div>
+            <div class="border rounded-xl overflow-hidden">
+              <div class="bg-zinc-950 text-amber-400 p-2.5 font-bold flex justify-between"><span>تفصيل أرصدة الموردين (علينا)</span><span>${fmt(suppTotal)} ج.م</span></div>
+              <table class="w-full text-right"><tbody>${db.suppliers.length ? db.suppliers.map(c=>`<tr class="border-b"><td class="p-2 font-semibold">${c.name}</td><td class="p-2 text-left font-bold text-rose-600">${fmt(c.balance)} ج.م</td></tr>`).join('') : '<tr><td class="p-3 text-center text-zinc-400">لا يوجد</td></tr>'}</tbody></table>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <div class="border rounded-xl overflow-hidden">
+              <div class="bg-zinc-950 text-amber-400 p-2.5 font-bold flex justify-between"><span>جرد المخزن (المنتجات التامة)</span><span>${fmt(invTotal)} ج.م</span></div>
+              <table class="w-full text-right"><tbody>${db.inventory.length ? db.inventory.map(i=>`<tr class="border-b"><td class="p-2 font-semibold">${i.name}</td><td class="p-2">${fmt(i.qty)} ${i.unit||''}</td><td class="p-2 text-left font-bold">${fmt(Number(i.qty)*Number(i.price))} ج.م</td></tr>`).join('') : '<tr><td class="p-3 text-center text-zinc-400">لا يوجد</td></tr>'}</tbody></table>
+            </div>
+            <div class="border rounded-xl overflow-hidden">
+              <div class="bg-zinc-950 text-amber-400 p-2.5 font-bold flex justify-between"><span>جرد الخامات</span><span>${fmt(matTotal)} ج.م</span></div>
+              <table class="w-full text-right"><tbody>${db.materials.length ? db.materials.map(m=>`<tr class="border-b"><td class="p-2 font-semibold">${m.name}</td><td class="p-2">${fmt(m.qty)} ${m.unit||''}</td><td class="p-2 text-left font-bold">${fmt(Number(m.qty)*Number(m.price))} ج.م</td></tr>`).join('') : '<tr><td class="p-3 text-center text-zinc-400">لا يوجد</td></tr>'}</tbody></table>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    async function sendAuditPdfWhatsApp(btnEl) {
+      const el = document.getElementById('audit-content');
+      if (!el) return;
+      const origHTML = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري إنشاء PDF...'; }
+      try {
+        const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const imgHeight = (canvas.height * pageWidth) / canvas.width;
+        let heightLeft = imgHeight;
+        let position = 0;
+
+        pdf.addImage(imgData, 'PNG', 0, position, pageWidth, imgHeight);
+        heightLeft -= pageHeight;
+        while (heightLeft > 0) {
+          position = heightLeft - imgHeight;
+          pdf.addPage();
+          pdf.addImage(imgData, 'PNG', 0, position, pageWidth, imgHeight);
+          heightLeft -= pageHeight;
+        }
+
+        const fileName = `الجرد_الشامل_شركة_الماجيك_${todayISO()}.pdf`;
+        const pdfBlob = pdf.output('blob');
+        const file = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: 'الجرد الشامل - شركة الماجيك', text: `تقرير الجرد الشامل وصافي الربح بتاريخ ${todayISO()}` });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        pdf.save(fileName);
+        alert('تم تحميل ملف PDF على جهازك! افتح محادثة واتساب وأرفق الملف لإرساله.');
+      } catch (err) {
+        alert('تعذر إنشاء ملف PDF، تأكد من الاتصال بالإنترنت لتحميل المكتبة.');
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHTML; }
+      }
     }
 
     function renderReport(rep) {
