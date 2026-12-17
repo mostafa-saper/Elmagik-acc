@@ -15,7 +15,6 @@
   <style>
     * { font-family: 'Cairo', sans-serif; }
     body { background-color: #f4f3ef; color: #18181b; }
-    /* Gold & Black Theme Helpers */
     .gold-gradient { background: linear-gradient(135deg, #f5d061 0%, #d4af37 50%, #aa7c11 100%); }
     .gold-text { background: linear-gradient(135deg, #f5d061 0%, #d4af37 60%, #b8860b 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
     .gold-border { border-color: rgba(212, 175, 55, 0.35); }
@@ -64,7 +63,6 @@
   <div class="min-h-screen flex flex-col md:flex-row">
     <!-- Sidebar (Black & Gold Theme) -->
     <aside class="no-print w-full md:w-72 bg-zinc-950 text-zinc-100 flex flex-col shrink-0 shadow-2xl border-l border-amber-500/25">
-      <!-- Brand / Logo Section -->
       <div class="p-5 border-b border-amber-500/20 flex flex-col items-center text-center bg-black">
         <div class="w-full max-w-[200px] mb-2 rounded-xl overflow-hidden border border-amber-500/30 shadow-lg bg-black p-1">
           <img src="LOGO.PNG" alt="AL-MAGIC Logo" class="w-full h-auto object-contain mx-auto"
@@ -113,7 +111,6 @@
         </button>
       </nav>
 
-      <!-- Lock, Backup, Password & Clear -->
       <div class="p-3 border-t border-amber-500/20 space-y-2 bg-black/50">
         <button onclick="lockApp('تم قفل البرنامج يدوياً')" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-bold text-amber-300 transition">
           <i class="fa-solid fa-shield-halved"></i> قفل البرنامج الآن
@@ -136,7 +133,6 @@
 
     <!-- Main Content -->
     <main class="flex-1 p-4 md:p-6 overflow-x-hidden">
-      <!-- Top Bar -->
       <header class="no-print flex flex-wrap items-center justify-between gap-3 mb-6 black-gold-card p-4 rounded-2xl shadow-md text-white">
         <div class="flex items-center gap-3">
           <img src="LOGO.PNG" alt="AL-MAGIC" class="h-10 w-auto object-contain rounded-lg border border-amber-500/30 bg-black p-0.5 hidden sm:block" onerror="this.style.display='none'" />
@@ -151,7 +147,6 @@
         </div>
       </header>
 
-      <!-- Sections Container -->
       <div id="sections-container">
 
         <!-- 1. DASHBOARD -->
@@ -198,7 +193,7 @@
           </div>
         </section>
 
-        <!-- 2B. MANUFACTURING CLIENTS (عملاء المصنعية) -->
+        <!-- 2B. MANUFACTURING CLIENTS -->
         <section id="sec-manufacturing" class="app-section hidden space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
             <input type="text" id="search-manufacturing" oninput="renderManufacturing()" placeholder="ابحث عن عميل مصنعية بالاسم أو الهاتف..." class="w-full sm:w-72 px-4 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
@@ -440,13 +435,12 @@
   <script>
     const STORAGE_KEY = 'magic_accounting_v5_ledger';
     const PASSWORD_KEY = 'magic_company_admin_pass';
-    const AUTO_LOCK_MS = 5 * 60 * 1000; // 5 minutes
+    const AUTO_LOCK_MS = 5 * 60 * 1000;
     let currentTreasuryFilter = 'all';
     let currentReport = 'customers';
     let idleTimer = null;
     let isLocked = true;
 
-    // Password helper (Default: 1234)
     const getAdminPassword = () => localStorage.getItem(PASSWORD_KEY) || '1234';
     const requirePassword = (actionLabel) => {
       const entered = prompt(`أدخل كلمة المرور لـ (${actionLabel}):`);
@@ -458,7 +452,6 @@
       return true;
     };
 
-    // Full-Screen Lock & Auto-Lock after 5 minutes of inactivity
     function lockApp(reason = 'البرنامج مقفل — أدخل كلمة المرور للمتابعة') {
       isLocked = true;
       clearTimeout(idleTimer);
@@ -525,12 +518,9 @@
     function saveNewPassword(e) {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const oldPass = fd.get('oldPass');
-      const newPass = fd.get('newPass');
-      const confirmPass = fd.get('confirmPass');
-      if (oldPass !== getAdminPassword()) { alert('كلمة المرور الحالية غير صحيحة!'); return; }
-      if (newPass !== confirmPass) { alert('كلمة المرور الجديدة غير متطابقة!'); return; }
-      localStorage.setItem(PASSWORD_KEY, newPass);
+      if (fd.get('oldPass') !== getAdminPassword()) { alert('كلمة المرور الحالية غير صحيحة!'); return; }
+      if (fd.get('newPass') !== fd.get('confirmPass')) { alert('كلمة المرور الجديدة غير متطابقة!'); return; }
+      localStorage.setItem(PASSWORD_KEY, fd.get('newPass'));
       alert('تم تغيير كلمة المرور بنجاح.');
       closeModal();
     }
@@ -561,7 +551,6 @@
       weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
     });
 
-    // Navigation
     const sectionTitles = {
       dashboard: ['لوحة التحكم', 'نظرة عامة على أرصدة شركة الماجيك لصناعة البلاستيك'],
       customers: ['إدارة العملاء', 'إضافة، تعديل، تسجيل دفعات، وعرض كشف حساب كل عميل'],
@@ -595,7 +584,6 @@
       btn.addEventListener('click', () => showSection(btn.dataset.section));
     });
 
-    // Modal helpers
     function openModal(title, html, maxWidth = 'max-w-lg') {
       document.getElementById('modal-title').textContent = title;
       document.getElementById('modal-body').innerHTML = html;
@@ -610,7 +598,6 @@
       overlay.classList.remove('flex');
     }
 
-    // Calculations
     function getTreasuryTotals() {
       let cashIn = 0, cashOut = 0, vfIn = 0, vfOut = 0;
       db.treasury.forEach(t => {
@@ -624,7 +611,6 @@
       return { cashIn, cashOut, cashNet: cashIn - cashOut, vfIn, vfOut, vfNet: vfIn - vfOut };
     }
 
-    // Render Dashboard
     function renderDashboard() {
       const totalCustBal = db.customers.reduce((s, c) => s + (Number(c.balance) || 0), 0);
       const totalMfgBal = db.manufacturing.reduce((s, c) => s + (Number(c.balance) || 0), 0);
@@ -674,14 +660,12 @@
             </div>`).join('')}</div>`;
     }
 
-    // Helpers for party types
     const partyMeta = {
       customers: { singular: 'عميل', label: 'العميل', isDebitSide: true, debtLabel: 'مديونية', payLabel: 'تحصيل' },
       manufacturing: { singular: 'عميل مصنعية', label: 'عميل المصنعية', isDebitSide: true, debtLabel: 'مصنعية', payLabel: 'تحصيل' },
       suppliers: { singular: 'مورد', label: 'المورد', isDebitSide: false, debtLabel: 'مشتريات', payLabel: 'سداد' }
     };
 
-    // Customers, Manufacturing & Suppliers CRUD + Payments + Statements
     function renderParties(type) {
       const q = (document.getElementById(`search-${type}`)?.value || '').trim().toLowerCase();
       const list = (db[type] || []).filter(p => p.name.toLowerCase().includes(q) || (p.phone || '').includes(q));
@@ -729,8 +713,8 @@
             <input name="name" required value="${item.name}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-zinc-600 mb-1">رقم الهاتف</label>
-            <input name="phone" value="${item.phone || ''}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
+            <label class="block text-xs font-bold text-zinc-600 mb-1">رقم الهاتف (لإرسال كشف الحساب على واتساب)</label>
+            <input name="phone" value="${item.phone || ''}" placeholder="مثال: 01012345678" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
           </div>
           <div>
             <label class="block text-xs font-bold text-zinc-600 mb-1">${m.isDebitSide ? 'الرصيد الافتتاحي / الحالي عليه (ج.م)' : 'الرصيد المستحق للمورد (ج.م)'}</label>
@@ -787,7 +771,6 @@
       }
     }
 
-    // Party Transaction (Payment / Debt / Manufacturing Order)
     function openPartyTxModal(type, partyId, kind) {
       const party = db[type].find(p => p.id === partyId);
       if (!party) return;
@@ -899,6 +882,95 @@
       openStatementModal(tx.partyType, tx.partyId);
     }
 
+    // Build formatted text statement for WhatsApp / Copy
+    function buildStatementText(type, partyId) {
+      const party = db[type].find(p => p.id === partyId);
+      if (!party) return '';
+      const m = partyMeta[type];
+
+      const txs = db.partyTx
+        .filter(x => x.partyType === type && x.partyId === partyId)
+        .map(x => ({
+          date: x.date, desc: x.note,
+          debit: x.kind === 'debt' ? x.amount : 0,
+          credit: x.kind === 'payment' ? x.amount : 0,
+          wallet: x.wallet
+        }));
+
+      if (type === 'customers') {
+        db.invoices.filter(inv => inv.customerId === partyId).forEach(inv => {
+          txs.push({
+            date: inv.date,
+            desc: `فاتورة مبيعات #${inv.number} (إجمالي: ${fmt(inv.total)} | مدفوع: ${fmt(inv.paid)})`,
+            debit: inv.remaining, credit: 0, wallet: null
+          });
+        });
+      } else if (type === 'suppliers') {
+        db.purchases.filter(p => p.supplierId === partyId).forEach(p => {
+          txs.push({
+            date: p.date,
+            desc: `فاتورة مشتريات #${p.number} (إجمالي: ${fmt(p.total)} | مدفوع: ${fmt(p.paid)})`,
+            debit: p.remaining, credit: 0, wallet: null
+          });
+        });
+      }
+
+      txs.sort((a, b) => a.date.localeCompare(b.date));
+      const totalDebit = txs.reduce((s, x) => s + x.debit, 0);
+      const totalCredit = txs.reduce((s, x) => s + x.credit, 0);
+
+      let lines = [];
+      lines.push(`*شركة الماجيك لصناعة البلاستيك*`);
+      lines.push(`كشف حساب ${m.label}: *${party.name}*`);
+      lines.push(`التاريخ: ${todayISO()}`);
+      lines.push(`----------------------`);
+
+      if (txs.length === 0) {
+        lines.push(`لا توجد حركات مسجلة حتى الآن.`);
+      } else {
+        txs.forEach((x, idx) => {
+          const typeLabel = x.debit ? (m.isDebitSide ? 'عليه' : 'له') : (m.isDebitSide ? 'مدفوع' : 'مسدد');
+          const amt = x.debit ? fmt(x.debit) : fmt(x.credit);
+          const w = x.wallet ? ` (${x.wallet === 'cash' ? 'كاش' : 'فودافون'})` : '';
+          lines.push(`${idx + 1}. [${x.date}] ${x.desc}${w} — ${typeLabel}: ${amt} ج.م`);
+        });
+      }
+
+      lines.push(`----------------------`);
+      lines.push(`${m.isDebitSide ? (type === 'manufacturing' ? 'إجمالي المصنعية' : 'إجمالي المديونيات') : 'إجمالي المشتريات'}: ${fmt(totalDebit)} ج.م`);
+      lines.push(`${m.isDebitSide ? 'إجمالي المحصل' : 'إجمالي المسدد'}: ${fmt(totalCredit)} ج.م`);
+      lines.push(`*الرصيد الحالي المستحق: ${fmt(party.balance)} ج.م*`);
+      return lines.join('\n');
+    }
+
+    function sendStatementWhatsApp(type, partyId) {
+      const party = db[type].find(p => p.id === partyId);
+      if (!party) return;
+      const text = buildStatementText(type, partyId);
+      let phone = (party.phone || '').replace(/[^\d]/g, '');
+      if (!phone) {
+        const input = prompt(`لا يوجد رقم هاتف مسجل لـ (${party.name}).\nأدخل رقم واتساب الآن (مثال: 01012345678):`);
+        if (!input) return;
+        phone = input.replace(/[^\d]/g, '');
+      }
+      if (phone.startsWith('01') && phone.length === 11) {
+        phone = '2' + phone; // Add Egypt country code
+      } else if (phone.startsWith('1') && phone.length === 10) {
+        phone = '20' + phone;
+      }
+      const url = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank');
+    }
+
+    function copyStatementText(type, partyId) {
+      const text = buildStatementText(type, partyId);
+      navigator.clipboard.writeText(text).then(() => {
+        alert('تم نسخ كشف الحساب بنجاح! يمكنك لصقه وإرساله الآن.');
+      }).catch(() => {
+        prompt('انسخ النص التالي:', text);
+      });
+    }
+
     // Account Statement Modal
     function openStatementModal(type, partyId) {
       const party = db[type].find(p => p.id === partyId);
@@ -985,8 +1057,14 @@
               <tbody>${rows || '<tr><td colspan="6" class="p-6 text-center text-zinc-400">لا توجد حركات مسجلة لهذا الحساب بعد</td></tr>'}</tbody>
             </table>
           </div>
-          <div class="no-print flex justify-end gap-2 pt-2">
+          <div class="no-print flex flex-wrap justify-end gap-2 pt-2">
             <button onclick="openPartyTxModal('${type}','${partyId}','payment')" class="px-4 py-2 btn-gold rounded-xl text-xs font-bold">+ ${m.payLabel} دفعة</button>
+            <button onclick="sendStatementWhatsApp('${type}','${partyId}')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5">
+              <i class="fa-brands fa-whatsapp text-sm"></i> إرسال واتساب
+            </button>
+            <button onclick="copyStatementText('${type}','${partyId}')" class="px-4 py-2 bg-zinc-200 hover:bg-zinc-300 text-zinc-800 rounded-xl text-xs font-bold flex items-center gap-1.5">
+              <i class="fa-regular fa-copy"></i> نسخ الكشف
+            </button>
             <button onclick="window.print()" class="px-4 py-2 bg-zinc-950 text-amber-400 rounded-xl text-xs font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة كشف الحساب</button>
           </div>
         </div>
@@ -1692,7 +1770,6 @@
       }
     }
 
-    // Backup & Clear (Protected by Password)
     function exportBackup() {
       if (!requirePassword('تصدير نسخة احتياطية')) return;
       const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
