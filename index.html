@@ -6,12 +6,17 @@
   <title>شركة الماجيك لصناعة البلاستيك</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html2canvas for converting statement to image -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <!-- Google Font: Cairo -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <!-- Font Awesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Firebase Compat SDKs (Firestore) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <style>
     * { font-family: 'Cairo', sans-serif; }
     body { background-color: #f4f3ef; color: #18181b; }
@@ -143,9 +148,14 @@
             <p id="page-subtitle" class="text-xs text-zinc-400">نظرة عامة على أرصدة شركة الماجيك لصناعة البلاستيك</p>
           </div>
         </div>
-        <div class="flex items-center gap-2 text-xs text-amber-300 bg-zinc-900 border border-amber-500/30 px-3 py-1.5 rounded-lg">
-          <i class="fa-regular fa-calendar"></i>
-          <span id="today-date"></span>
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="sync-status" class="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-zinc-900 border border-amber-500/30 text-amber-300">
+            <i class="fa-solid fa-cloud-arrow-up fa-fade"></i> جاري الاتصال بالسحابة...
+          </div>
+          <div class="flex items-center gap-2 text-xs text-amber-300 bg-zinc-900 border border-amber-500/30 px-3 py-1.5 rounded-lg">
+            <i class="fa-regular fa-calendar"></i>
+            <span id="today-date"></span>
+          </div>
         </div>
       </header>
 
@@ -437,9 +447,24 @@
 
   <script>
     // =========================================================================
-    // الباسورد العام الموحد لكل الأجهزة (غيّر القيمة هنا ليُطبّق على كل الأجهزة)
-    const MASTER_PASSWORD = '225566';
+    // إعدادات Firebase للمزامنة التلقائية بين الكمبيوتر والموبايل
+    const firebaseConfig = {
+      apiKey: "AIzaSyDYkCdiKOpUIAMhzq3gNcb-oZu0laThvCk",
+      authDomain: "al-magic-app.firebaseapp.com",
+      projectId: "al-magic-app",
+      storageBucket: "al-magic-app.firebasestorage.app",
+      messagingSenderId: "57950505855",
+      appId: "1:57950505855:web:991ced03b1915b437fe84a",
+      measurementId: "G-FR3VP1QR3N"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const firestore = firebase.firestore();
+    const CLOUD_DOC_REF = firestore.collection('magic_data').doc('main_db');
     // =========================================================================
+
+    // الباسورد العام الموحد لكل الأجهزة
+    const MASTER_PASSWORD = '225566';
 
     const STORAGE_KEY = 'magic_accounting_v5_ledger';
     const AUTO_LOCK_MS = 5 * 60 * 1000;
@@ -447,6 +472,7 @@
     let currentReport = 'customers';
     let idleTimer = null;
     let isLocked = true;
+    let isCloudLoaded = false;
 
     const getAdminPassword = () => MASTER_PASSWORD;
 
@@ -456,7 +482,21 @@
       ? 'bg-zinc-900 text-amber-400'
       : (w === 'vodafone' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700');
 
-    // تنظيف كلمة المرور (تحويل الأرقام العربية لإنجليزية + إزالة المسافات)
+    function setSyncStatus(state, text) {
+      const el = document.getElementById('sync-status');
+      if (!el) return;
+      if (state === 'ok') {
+        el.className = 'flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-500/40 text-emerald-300';
+        el.innerHTML = `<i class="fa-solid fa-cloud"></i> ${text}`;
+      } else if (state === 'syncing') {
+        el.className = 'flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-zinc-900 border border-amber-500/40 text-amber-300';
+        el.innerHTML = `<i class="fa-solid fa-rotate fa-spin"></i> ${text}`;
+      } else {
+        el.className = 'flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-950/80 border border-rose-500/40 text-rose-300';
+        el.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> ${text}`;
+      }
+    }
+
     function normalizePass(str) {
       if (!str) return '';
       return String(str)
@@ -536,6 +576,13 @@
       treasury: [], invoices: [], purchases: [], partyTx: []
     });
 
+    const hasAnyData = (d) => {
+      if (!d) return false;
+      return (d.customers?.length || 0) + (d.manufacturing?.length || 0) + (d.suppliers?.length || 0) +
+             (d.inventory?.length || 0) + (d.materials?.length || 0) + (d.treasury?.length || 0) +
+             (d.invoices?.length || 0) + (d.purchases?.length || 0) + (d.partyTx?.length || 0) > 0;
+    };
+
     let db = (() => {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
@@ -544,10 +591,50 @@
       return emptyDB();
     })();
 
-    const saveDB = () => {
+    const saveDB = (skipCloud = false) => {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
       refreshCurrentViews();
+      if (!skipCloud) {
+        setSyncStatus('syncing', 'جاري المزامنة...');
+        CLOUD_DOC_REF.set({
+          payload: JSON.stringify(db),
+          updatedAt: Date.now()
+        }).then(() => {
+          setSyncStatus('ok', 'متزامن مع السحابة');
+        }).catch((err) => {
+          console.error('Firebase sync error:', err);
+          setSyncStatus('error', 'خطأ في المزامنة');
+        });
+      }
     };
+
+    // الاستماع الفوري للتغييرات من السحابة (Real-time sync)
+    CLOUD_DOC_REF.onSnapshot((doc) => {
+      if (doc.exists && doc.data() && doc.data().payload) {
+        try {
+          const cloudData = { ...emptyDB(), ...JSON.parse(doc.data().payload) };
+          db = cloudData;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+          refreshCurrentViews();
+          isCloudLoaded = true;
+          setSyncStatus('ok', 'متزامن مع السحابة');
+        } catch (e) {
+          console.error('Parse cloud error:', e);
+          setSyncStatus('error', 'خطأ في قراءة البيانات');
+        }
+      } else {
+        // أول مرة: إذا كان هناك بيانات محلية على هذا الجهاز ارفعها تلقائياً للسحابة
+        isCloudLoaded = true;
+        if (hasAnyData(db)) {
+          saveDB(false);
+        } else {
+          setSyncStatus('ok', 'متصل بالسحابة');
+        }
+      }
+    }, (error) => {
+      console.error('onSnapshot error:', error);
+      setSyncStatus('error', 'غير متصل بالسحابة');
+    });
 
     const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -899,96 +986,81 @@
       openStatementModal(tx.partyType, tx.partyId);
     }
 
-    // Build formatted text statement for WhatsApp / Copy
-    function buildStatementText(type, partyId) {
+    async function sendStatementImageWhatsApp(type, partyId, btnEl) {
+      const card = document.getElementById('statement-capture-area');
       const party = db[type].find(p => p.id === partyId);
-      if (!party) return '';
-      const m = partyMeta[type];
+      if (!card || !party) return;
 
-      const txs = db.partyTx
-        .filter(x => x.partyType === type && x.partyId === partyId)
-        .map(x => ({
-          date: x.date, desc: x.note,
-          debit: x.kind === 'debt' ? x.amount : 0,
-          credit: x.kind === 'payment' ? x.amount : 0,
-          wallet: x.wallet
-        }));
+      const origHTML = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري تجهيز الصورة...'; }
 
-      if (type === 'customers') {
-        db.invoices.filter(inv => inv.customerId === partyId).forEach(inv => {
-          txs.push({
-            date: inv.date,
-            desc: `فاتورة مبيعات #${inv.number} (إجمالي: ${fmt(inv.total)} | مدفوع: ${fmt(inv.paid)})`,
-            debit: inv.remaining, credit: 0, wallet: null
-          });
+      const noPrintEls = card.querySelectorAll('.no-capture');
+      noPrintEls.forEach(el => el.style.display = 'none');
+
+      try {
+        const canvas = await html2canvas(card, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          useCORS: true,
+          logging: false
         });
-      } else if (type === 'suppliers') {
-        db.purchases.filter(p => p.supplierId === partyId).forEach(p => {
-          txs.push({
-            date: p.date,
-            desc: `فاتورة مشتريات #${p.number} (إجمالي: ${fmt(p.total)} | مدفوع: ${fmt(p.paid)})`,
-            debit: p.remaining, credit: 0, wallet: null
-          });
-        });
+
+        const fileName = `كشف_حساب_${party.name.replace(/\s+/g, '_')}_${todayISO()}.png`;
+
+        canvas.toBlob(async (blob) => {
+          if (!blob) {
+            alert('حدث خطأ أثناء إنشاء الصورة.');
+            return;
+          }
+          const file = new File([blob], fileName, { type: 'image/png' });
+
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({
+                files: [file],
+                title: `كشف حساب - ${party.name}`,
+                text: `شركة الماجيك لصناعة البلاستيك — كشف حساب ${party.name}`
+              });
+              return;
+            } catch (shareErr) {
+              if (shareErr && shareErr.name === 'AbortError') return;
+            }
+          }
+
+          let copied = false;
+          if (navigator.clipboard && window.ClipboardItem) {
+            try {
+              await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+              copied = true;
+            } catch (e) {}
+          }
+
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = fileName;
+          link.click();
+
+          let phone = (party.phone || '').replace(/[^\d]/g, '');
+          if (phone.startsWith('01') && phone.length === 11) phone = '2' + phone;
+          else if (phone.startsWith('1') && phone.length === 10) phone = '20' + phone;
+
+          const msg = copied
+            ? 'تم تجهيز ونسخ صورة كشف الحساب! اضغط لصق (Ctrl+V) داخل محادثة واتساب لإرسالها.'
+            : 'تم تحميل صورة كشف الحساب على جهازك! اسحبها داخل محادثة واتساب لإرسالها.';
+          alert(msg);
+
+          if (phone) {
+            window.open(`https://wa.me/${phone}`, '_blank');
+          }
+        }, 'image/png');
+      } catch (err) {
+        alert('تعذر إنشاء الصورة. حاول مرة أخرى أو استخدم زر الطباعة.');
+      } finally {
+        noPrintEls.forEach(el => el.style.display = '');
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHTML; }
       }
-
-      txs.sort((a, b) => a.date.localeCompare(b.date));
-      const totalDebit = txs.reduce((s, x) => s + x.debit, 0);
-      const totalCredit = txs.reduce((s, x) => s + x.credit, 0);
-
-      let lines = [];
-      lines.push(`*شركة الماجيك لصناعة البلاستيك*`);
-      lines.push(`كشف حساب ${m.label}: *${party.name}*`);
-      lines.push(`التاريخ: ${todayISO()}`);
-      lines.push(`----------------------`);
-
-      if (txs.length === 0) {
-        lines.push(`لا توجد حركات مسجلة حتى الآن.`);
-      } else {
-        txs.forEach((x, idx) => {
-          const typeLabel = x.debit ? (m.isDebitSide ? 'عليه' : 'له') : (m.isDebitSide ? 'مدفوع' : 'مسدد');
-          const amt = x.debit ? fmt(x.debit) : fmt(x.credit);
-          const w = x.wallet ? ` (${walletShort(x.wallet)})` : '';
-          lines.push(`${idx + 1}. [${x.date}] ${x.desc}${w} — ${typeLabel}: ${amt} ج.م`);
-        });
-      }
-
-      lines.push(`----------------------`);
-      lines.push(`${m.isDebitSide ? (type === 'manufacturing' ? 'إجمالي المصنعية' : 'إجمالي المديونيات') : 'إجمالي المشتريات'}: ${fmt(totalDebit)} ج.م`);
-      lines.push(`${m.isDebitSide ? 'إجمالي المحصل' : 'إجمالي المسدد'}: ${fmt(totalCredit)} ج.م`);
-      lines.push(`*الرصيد الحالي المستحق: ${fmt(party.balance)} ج.م*`);
-      return lines.join('\n');
     }
 
-    function sendStatementWhatsApp(type, partyId) {
-      const party = db[type].find(p => p.id === partyId);
-      if (!party) return;
-      const text = buildStatementText(type, partyId);
-      let phone = (party.phone || '').replace(/[^\d]/g, '');
-      if (!phone) {
-        const input = prompt(`لا يوجد رقم هاتف مسجل لـ (${party.name}).\nأدخل رقم واتساب الآن (مثال: 01012345678):`);
-        if (!input) return;
-        phone = input.replace(/[^\d]/g, '');
-      }
-      if (phone.startsWith('01') && phone.length === 11) {
-        phone = '2' + phone; // Add Egypt country code
-      } else if (phone.startsWith('1') && phone.length === 10) {
-        phone = '20' + phone;
-      }
-      const url = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
-      window.open(url, '_blank');
-    }
-
-    function copyStatementText(type, partyId) {
-      const text = buildStatementText(type, partyId);
-      navigator.clipboard.writeText(text).then(() => {
-        alert('تم نسخ كشف الحساب بنجاح! يمكنك لصقه وإرساله الآن.');
-      }).catch(() => {
-        prompt('انسخ النص التالي:', text);
-      });
-    }
-
-    // Account Statement Modal
     function openStatementModal(type, partyId) {
       const party = db[type].find(p => p.id === partyId);
       if (!party) return;
@@ -1039,56 +1111,68 @@
             <td class="p-2 border text-zinc-900 font-bold">${x.debit ? fmt(x.debit) : '-'}</td>
             <td class="p-2 border text-emerald-700 font-bold">${x.credit ? fmt(x.credit) : '-'}</td>
             <td class="p-2 border font-extrabold">${fmt(running)}</td>
-            <td class="no-print p-2 border text-center">${delBtn}</td>
+            <td class="no-print no-capture p-2 border text-center">${delBtn}</td>
           </tr>`;
       }).join('');
 
       openModal(`كشف حساب ${m.label}: ${party.name}`, `
         <div class="space-y-4 text-sm">
-          <div class="grid grid-cols-3 gap-3 text-center">
-            <div class="bg-zinc-100 border p-3 rounded-xl">
-              <p class="text-xs text-zinc-600">${m.isDebitSide ? (type === 'manufacturing' ? 'إجمالي المصنعية' : 'إجمالي المديونيات') : 'إجمالي المشتريات'}</p>
-              <p class="font-extrabold text-zinc-900">${fmt(totalDebit)} ج.م</p>
+          <div id="statement-capture-area" class="bg-white p-5 rounded-2xl border-2 border-amber-500/40 space-y-4">
+            <div class="flex items-center justify-between bg-zinc-950 text-white p-4 rounded-xl border border-amber-500/40">
+              <div>
+                <h4 class="font-extrabold text-base text-amber-400">شركة الماجيك لصناعة البلاستيك</h4>
+                <p class="text-xs text-zinc-300 mt-0.5">كشف حساب ${m.label}: <b class="text-white">${party.name}</b></p>
+                <p class="text-[11px] text-zinc-400 mt-0.5">التاريخ: ${todayISO()}</p>
+              </div>
+              <div class="text-left">
+                <img src="LOGO.PNG" alt="AL-MAGIC" class="h-12 w-auto object-contain rounded bg-black p-1" onerror="this.style.display='none'" />
+              </div>
             </div>
-            <div class="bg-emerald-50 border border-emerald-200 p-3 rounded-xl">
-              <p class="text-xs text-emerald-700">${m.isDebitSide ? 'إجمالي المحصل' : 'إجمالي المسدد'}</p>
-              <p class="font-extrabold text-emerald-900">${fmt(totalCredit)} ج.م</p>
+
+            <div class="grid grid-cols-3 gap-3 text-center">
+              <div class="bg-zinc-100 border p-3 rounded-xl">
+                <p class="text-xs text-zinc-600">${m.isDebitSide ? (type === 'manufacturing' ? 'إجمالي المصنعية' : 'إجمالي المديونيات') : 'إجمالي المشتريات'}</p>
+                <p class="font-extrabold text-zinc-900 mt-0.5">${fmt(totalDebit)} ج.م</p>
+              </div>
+              <div class="bg-emerald-50 border border-emerald-200 p-3 rounded-xl">
+                <p class="text-xs text-emerald-700">${m.isDebitSide ? 'إجمالي المحصل' : 'إجمالي المسدد'}</p>
+                <p class="font-extrabold text-emerald-900 mt-0.5">${fmt(totalCredit)} ج.م</p>
+              </div>
+              <div class="bg-zinc-950 text-amber-400 border border-amber-500/40 p-3 rounded-xl">
+                <p class="text-xs text-zinc-300">الرصيد الحالي</p>
+                <p class="font-extrabold mt-0.5">${fmt(party.balance)} ج.م</p>
+              </div>
             </div>
-            <div class="bg-zinc-950 text-amber-400 border border-amber-500/40 p-3 rounded-xl">
-              <p class="text-xs text-zinc-300">الرصيد الحالي</p>
-              <p class="font-extrabold">${fmt(party.balance)} ج.م</p>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-right text-xs border-collapse">
+                <thead>
+                  <tr class="bg-zinc-950 text-amber-400">
+                    <th class="p-2 border border-zinc-800">التاريخ</th>
+                    <th class="p-2 border border-zinc-800">البيان</th>
+                    <th class="p-2 border border-zinc-800">${m.isDebitSide ? 'عليه (مدين)' : 'له (مشتريات)'}</th>
+                    <th class="p-2 border border-zinc-800">${m.isDebitSide ? 'مدفوع (دائن)' : 'مسدد'}</th>
+                    <th class="p-2 border border-zinc-800">صافي الحركة</th>
+                    <th class="no-print no-capture p-2 border border-zinc-800 text-center">حذف</th>
+                  </tr>
+                </thead>
+                <tbody>${rows || '<tr><td colspan="6" class="p-6 text-center text-zinc-400">لا توجد حركات مسجلة لهذا الحساب بعد</td></tr>'}</tbody>
+              </table>
             </div>
+            <p class="text-[10px] text-zinc-400 text-center pt-1">تم الإصدار بواسطة نظام إدارة شركة الماجيك لصناعة البلاستيك</p>
           </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-right text-xs border-collapse">
-              <thead>
-                <tr class="bg-zinc-950 text-amber-400">
-                  <th class="p-2 border border-zinc-800">التاريخ</th>
-                  <th class="p-2 border border-zinc-800">البيان</th>
-                  <th class="p-2 border border-zinc-800">${m.isDebitSide ? 'عليه (مدين)' : 'له (مشتريات)'}</th>
-                  <th class="p-2 border border-zinc-800">${m.isDebitSide ? 'مدفوع (دائن)' : 'مسدد'}</th>
-                  <th class="p-2 border border-zinc-800">صافي الحركة</th>
-                  <th class="no-print p-2 border border-zinc-800 text-center">حذف</th>
-                </tr>
-              </thead>
-              <tbody>${rows || '<tr><td colspan="6" class="p-6 text-center text-zinc-400">لا توجد حركات مسجلة لهذا الحساب بعد</td></tr>'}</tbody>
-            </table>
-          </div>
+
           <div class="no-print flex flex-wrap justify-end gap-2 pt-2">
             <button onclick="openPartyTxModal('${type}','${partyId}','payment')" class="px-4 py-2 btn-gold rounded-xl text-xs font-bold">+ ${m.payLabel} دفعة</button>
-            <button onclick="sendStatementWhatsApp('${type}','${partyId}')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5">
-              <i class="fa-brands fa-whatsapp text-sm"></i> إرسال واتساب
+            <button onclick="sendStatementImageWhatsApp('${type}','${partyId}', this)" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5">
+              <i class="fa-brands fa-whatsapp text-sm"></i> إرسال كصورة على واتساب
             </button>
-            <button onclick="copyStatementText('${type}','${partyId}')" class="px-4 py-2 bg-zinc-200 hover:bg-zinc-300 text-zinc-800 rounded-xl text-xs font-bold flex items-center gap-1.5">
-              <i class="fa-regular fa-copy"></i> نسخ الكشف
-            </button>
-            <button onclick="window.print()" class="px-4 py-2 bg-zinc-950 text-amber-400 rounded-xl text-xs font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة كشف الحساب</button>
+            <button onclick="window.print()" class="px-4 py-2 bg-zinc-950 text-amber-400 rounded-xl text-xs font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة</button>
           </div>
         </div>
       `, 'max-w-3xl');
     }
 
-    // Inventory & Materials CRUD
     function renderStock(type) {
       const q = (document.getElementById(`search-${type}`)?.value || '').trim().toLowerCase();
       const list = db[type].filter(i => i.name.toLowerCase().includes(q));
@@ -1173,7 +1257,6 @@
       saveDB();
     }
 
-    // Treasury CRUD
     function setTreasuryFilter(f) {
       currentTreasuryFilter = f;
       document.querySelectorAll('.tfilter-btn').forEach(btn => {
@@ -1306,7 +1389,6 @@
       saveDB();
     }
 
-    // 7. SALES INVOICES CRUD
     let tempInvoiceItems = [];
     function renderInvoices() {
       const tbody = document.getElementById('invoices-tbody');
@@ -1471,7 +1553,6 @@
       `);
     }
 
-    // 8. PURCHASE INVOICES CRUD
     let tempPurchaseItems = [];
     function renderPurchases() {
       const tbody = document.getElementById('purchases-tbody');
@@ -1631,7 +1712,6 @@
       `);
     }
 
-    // 9. AUDIT & NET PROFIT PAGE
     function resetAuditDates() { document.getElementById('audit-from').value = ''; document.getElementById('audit-to').value = ''; renderAudit(); }
     function renderAudit() {
       const from = document.getElementById('audit-from')?.value || '';
@@ -1751,7 +1831,6 @@
       `;
     }
 
-    // 10. REPORTS
     function renderReport(rep) {
       currentReport = rep;
       document.querySelectorAll('.rep-btn').forEach(btn => {
@@ -1837,7 +1916,7 @@
         try {
           db = { ...emptyDB(), ...JSON.parse(reader.result) };
           saveDB();
-          alert('تم استيراد النسخة الاحتياطية بنجاح!');
+          alert('تم استيراد النسخة الاحتياطية ورفعها للسحابة بنجاح!');
         } catch (err) {
           alert('ملف النسخة الاحتياطية غير صالح.');
         }
@@ -1847,7 +1926,7 @@
 
     function clearAllData() {
       if (!requirePassword('مسح جميع البيانات')) return;
-      if (!confirm('تحذير: سيتم مسح جميع البيانات نهائياً من المتصفح. هل أنت متأكد؟')) return;
+      if (!confirm('تحذير: سيتم مسح جميع البيانات نهائياً من جميع الأجهزة والسحابة. هل أنت متأكد؟')) return;
       db = emptyDB();
       saveDB();
       alert('تم تصفير البرنامج ومسح جميع البيانات بنجاح.');
