@@ -51,7 +51,7 @@
         </div>
       </div>
       <h2 class="text-xl font-extrabold gold-text mb-1">شركة الماجيك لصناعة البلاستيك</h2>
-      <p id="lock-reason" class="text-xs text-zinc-400 mb-6">البرنامج مقفل — أدخل كلمة المرور للمتابعة</p>
+      <p id="lock-reason" class="text-xs text-zinc-400 mb-6">البرنامج مقفل — أدخل كلمة المرور الخاصة بك للدخول</p>
 
       <form onsubmit="unlockApp(event)" class="space-y-4">
         <div class="relative">
@@ -127,20 +127,23 @@
         <button data-section="reports" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
           <i class="fa-solid fa-chart-line w-5 text-center"></i> التقارير الشاملة
         </button>
+        <button data-section="users" class="nav-btn admin-only w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-amber-300 hover:bg-zinc-900 hover:text-amber-400 border border-amber-500/20 mt-2">
+          <i class="fa-solid fa-user-shield w-5 text-center"></i> المستخدمين والصلاحيات
+        </button>
       </nav>
 
       <div class="p-3 border-t border-amber-500/20 space-y-2 bg-black/50">
         <button onclick="lockApp('تم قفل البرنامج يدوياً')" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-bold text-amber-300 transition">
-          <i class="fa-solid fa-shield-halved"></i> قفل البرنامج الآن
+          <i class="fa-solid fa-shield-halved"></i> قفل / تبديل مستخدم
         </button>
-        <button onclick="exportBackup()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/20 text-xs font-semibold text-emerald-400 transition">
+        <button onclick="exportBackup()" class="admin-only w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/20 text-xs font-semibold text-emerald-400 transition">
           <i class="fa-solid fa-download"></i> تصدير نسخة احتياطية
         </button>
-        <button onclick="triggerImportBackup()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-sky-500/20 text-xs font-semibold text-sky-400 transition">
+        <button onclick="triggerImportBackup()" class="admin-only w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-sky-500/20 text-xs font-semibold text-sky-400 transition">
           <i class="fa-solid fa-upload"></i> استيراد نسخة احتياطية
         </button>
         <input type="file" id="import-backup-input" accept=".json" onchange="importBackup(event)" class="hidden" />
-        <button onclick="clearAllData()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 border border-rose-500/30 text-xs font-semibold text-rose-400 transition">
+        <button onclick="clearAllData()" class="admin-only w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 border border-rose-500/30 text-xs font-semibold text-rose-400 transition">
           <i class="fa-solid fa-trash-can"></i> مسح جميع البيانات
         </button>
       </div>
@@ -157,6 +160,9 @@
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <div id="active-user-badge" class="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300">
+            <i class="fa-solid fa-user-check"></i> <span>المدير العام</span>
+          </div>
           <div id="sync-status" class="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-zinc-900 border border-amber-500/30 text-amber-300">
             <i class="fa-solid fa-cloud-arrow-up fa-fade"></i> جاري الاتصال بالسحابة...
           </div>
@@ -505,6 +511,34 @@
           <div id="report-content" class="print-area bg-white rounded-2xl p-6 shadow-sm border gold-border"></div>
         </section>
 
+        <!-- 11. USERS & PERMISSIONS (ADMIN ONLY) -->
+        <section id="sec-users" class="app-section hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
+            <div>
+              <h3 class="font-bold text-zinc-900">إدارة المستخدمين والصلاحيات</h3>
+              <p class="text-xs text-zinc-500 mt-0.5">أنشئ كلمة مرور لكل موظف وحدد الأقسام المسموح له برؤيتها. <b class="text-rose-600">التعديل والحذف متاح للمدير فقط (225566).</b></p>
+            </div>
+            <button onclick="openUserModal()" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
+              <i class="fa-solid fa-user-plus"></i> إضافة مستخدم جديد
+            </button>
+          </div>
+          <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto">
+            <table class="w-full text-sm text-right">
+              <thead class="bg-zinc-950 text-amber-400">
+                <tr>
+                  <th class="p-3 font-bold">#</th>
+                  <th class="p-3 font-bold">اسم المستخدم</th>
+                  <th class="p-3 font-bold">كلمة المرور</th>
+                  <th class="p-3 font-bold">الأقسام المسموحة</th>
+                  <th class="p-3 font-bold">الصلاحيات</th>
+                  <th class="p-3 font-bold text-center">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="users-tbody" class="divide-y divide-zinc-100"></tbody>
+            </table>
+          </div>
+        </section>
+
       </div>
     </main>
   </div>
@@ -543,6 +577,27 @@
     let isLocked = true;
     let isCloudLoaded = false;
 
+    // Active User State (Admin or Custom User)
+    let currentUser = { role: 'admin', name: 'المدير العام', sections: 'all' };
+
+    const ALL_SECTIONS = [
+      { id: 'dashboard', label: 'لوحة التحكم' },
+      { id: 'customers', label: 'العملاء' },
+      { id: 'manufacturing', label: 'عملاء المصنعية' },
+      { id: 'suppliers', label: 'الموردين' },
+      { id: 'partners', label: 'الشركاء (جاري الشريك)' },
+      { id: 'inventory', label: 'المخزن (منتجات)' },
+      { id: 'materials', label: 'الخامات' },
+      { id: 'production', label: 'أوامر التشغيل والتصنيع' },
+      { id: 'treasury', label: 'يومية الخزينة' },
+      { id: 'invoices', label: 'فواتير المبيعات' },
+      { id: 'purchases', label: 'فواتير المشتريات' },
+      { id: 'audit', label: 'الجرد وصافي الربح' },
+      { id: 'reports', label: 'التقارير الشاملة' }
+    ];
+
+    const isAdmin = () => currentUser && currentUser.role === 'admin';
+    const canEditOrDelete = () => isAdmin();
     const getAdminPassword = () => MASTER_PASSWORD;
     const walletLabel = (w) => w === 'cash' ? 'نقدياً (كاش)' : (w === 'vodafone' ? 'فودافون كاش' : 'اتصالات كاش');
     const walletShort = (w) => w === 'cash' ? 'كاش' : (w === 'vodafone' ? 'فودافون' : 'اتصالات');
@@ -576,13 +631,47 @@
     }
 
     const requirePassword = (actionLabel) => {
-      const entered = prompt(`أدخل كلمة المرور لـ (${actionLabel}):`);
+      if (!isAdmin()) {
+        alert(`عذراً (${currentUser.name})، صلاحية (${actionLabel}) متاحة للمدير العام فقط!`);
+        return false;
+      }
+      const entered = prompt(`أدخل كلمة مرور المدير لتأكيد (${actionLabel}):`);
       if (entered === null) return false;
       if (normalizePass(entered) !== getAdminPassword()) { alert('كلمة المرور غير صحيحة! تم إلغاء العملية.'); return false; }
       return true;
     };
 
-    function lockApp(reason = 'البرنامج مقفل — أدخل كلمة المرور للمتابعة') {
+    function applyUserPermissions() {
+      const badge = document.getElementById('active-user-badge');
+      if (badge) {
+        badge.innerHTML = isAdmin()
+          ? `<i class="fa-solid fa-crown text-amber-400"></i> <span>${currentUser.name}</span>`
+          : `<i class="fa-solid fa-user text-sky-400"></i> <span>${currentUser.name} (إضافة وعرض)</span>`;
+      }
+
+      document.querySelectorAll('.admin-only').forEach(el => {
+        if (isAdmin()) el.classList.remove('hidden');
+        else el.classList.add('hidden');
+      });
+
+      document.querySelectorAll('#sidebar-nav .nav-btn').forEach(btn => {
+        const sec = btn.dataset.section;
+        if (sec === 'users') {
+          btn.style.display = isAdmin() ? '' : 'none';
+        } else if (isAdmin() || (Array.isArray(currentUser.sections) && currentUser.sections.includes(sec))) {
+          btn.style.display = '';
+        } else {
+          btn.style.display = 'none';
+        }
+      });
+
+      // Jump to first allowed section
+      const firstAllowed = isAdmin() ? 'dashboard' : (currentUser.sections && currentUser.sections[0] ? currentUser.sections[0] : null);
+      if (firstAllowed) showSection(firstAllowed);
+      refreshCurrentViews();
+    }
+
+    function lockApp(reason = 'البرنامج مقفل — أدخل كلمة المرور الخاصة بك للدخول') {
       isLocked = true;
       clearTimeout(idleTimer);
       document.getElementById('lock-reason').textContent = reason;
@@ -598,13 +687,29 @@
     function unlockApp(e) {
       e.preventDefault();
       const inp = document.getElementById('lock-password-input');
-      if (normalizePass(inp.value) !== getAdminPassword()) {
-        document.getElementById('lock-error').classList.remove('hidden');
-        inp.value = ''; inp.focus(); return;
+      const pass = normalizePass(inp.value);
+
+      if (pass === getAdminPassword()) {
+        currentUser = { role: 'admin', name: 'المدير العام', sections: 'all' };
+      } else {
+        const found = (db.users || []).find(u => normalizePass(u.password) === pass);
+        if (!found) {
+          document.getElementById('lock-error').textContent = 'كلمة المرور غير صحيحة!';
+          document.getElementById('lock-error').classList.remove('hidden');
+          inp.value = ''; inp.focus(); return;
+        }
+        if (!found.sections || found.sections.length === 0) {
+          document.getElementById('lock-error').textContent = 'هذا الحساب ليس لديه أقسام مسموحة حالياً!';
+          document.getElementById('lock-error').classList.remove('hidden');
+          inp.value = ''; inp.focus(); return;
+        }
+        currentUser = { role: 'user', name: found.name, sections: [...found.sections] };
       }
+
       isLocked = false;
       const ls = document.getElementById('lock-screen');
       ls.classList.add('hidden'); ls.classList.remove('flex');
+      applyUserPermissions();
       resetIdleTimer();
     }
 
@@ -615,8 +720,8 @@
     }
     ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => window.addEventListener(evt, resetIdleTimer, { passive: true }));
 
-    const emptyDB = () => ({ customers: [], manufacturing: [], suppliers: [], partners: [], inventory: [], materials: [], production: [], treasury: [], invoices: [], purchases: [], partyTx: [] });
-    const hasAnyData = (d) => d && ((d.customers?.length||0)+(d.manufacturing?.length||0)+(d.suppliers?.length||0)+(d.partners?.length||0)+(d.inventory?.length||0)+(d.materials?.length||0)+(d.production?.length||0)+(d.treasury?.length||0)+(d.invoices?.length||0)+(d.purchases?.length||0)+(d.partyTx?.length||0) > 0);
+    const emptyDB = () => ({ customers: [], manufacturing: [], suppliers: [], partners: [], inventory: [], materials: [], production: [], treasury: [], invoices: [], purchases: [], partyTx: [], users: [] });
+    const hasAnyData = (d) => d && ((d.customers?.length||0)+(d.manufacturing?.length||0)+(d.suppliers?.length||0)+(d.partners?.length||0)+(d.inventory?.length||0)+(d.materials?.length||0)+(d.production?.length||0)+(d.treasury?.length||0)+(d.invoices?.length||0)+(d.purchases?.length||0)+(d.partyTx?.length||0)+(d.users?.length||0) > 0);
 
     let db = (() => {
       try { const saved = localStorage.getItem(STORAGE_KEY); if (saved) return { ...emptyDB(), ...JSON.parse(saved) }; } catch (e) {}
@@ -657,9 +762,9 @@
 
     const sectionTitles = {
       dashboard: ['لوحة التحكم', 'نظرة عامة على أرصدة شركة الماجيك لصناعة البلاستيك'],
-      customers: ['إدارة العملاء', 'إضافة، تعديل، تسجيل دفعات، وعرض كشف حساب كل عميل'],
+      customers: ['إدارة العملاء', 'إضافة، تسجيل دفعات، وعرض كشف حساب كل عميل'],
       manufacturing: ['عملاء المصنعية', 'إدارة حسابات التشغيل للغير (أوزان/كميات، سعر المصنعية، التحصيل، وكشف الحساب)'],
-      suppliers: ['إدارة الموردين', 'إضافة، تعديل، تسجيل سداد، وعرض كشف حساب كل مورد'],
+      suppliers: ['إدارة الموردين', 'إضافة، تسجيل سداد، وعرض كشف حساب كل مورد'],
       partners: ['الشركاء (جاري الشريك)', 'متابعة المبالغ اللي على الشريك، المسحوبات، السداد، وكشف الحساب'],
       inventory: ['المخزن (المنتجات التامة)', 'متابعة الكميات المتاحة والأسعار وقيمة المخزون'],
       materials: ['إدارة الخامات', 'متابعة أرصدة الخامات والأوزان والتكاليف'],
@@ -668,10 +773,15 @@
       invoices: ['فواتير المبيعات', 'إنشاء فواتير مربوطة تلقائياً بالمخزن والعملاء والخزينة'],
       purchases: ['فواتير المشتريات (خامات)', 'تضيف الكمية للخامات والمبلغ للموردين وتُسجل بالخزينة'],
       audit: ['الجرد الشامل وصافي الربح', 'جرد العملاء والمصنعية والموردين والشركاء والمخزن والخامات وحساب صافي الربح'],
-      reports: ['التقارير الشاملة', 'تقارير جاهزة للعرض والطباعة']
+      reports: ['التقارير الشاملة', 'تقارير جاهزة للعرض والطباعة'],
+      users: ['المستخدمين والصلاحيات', 'إنشاء حسابات وكلمات مرور للموظفين وتحديد الأقسام المسموحة لكل مستخدم']
     };
 
     function showSection(sec) {
+      if (!isAdmin() && (sec === 'users' || !(currentUser.sections || []).includes(sec))) {
+        alert('ليس لديك صلاحية للدخول إلى هذا القسم.');
+        return;
+      }
       document.querySelectorAll('.app-section').forEach(el => el.classList.add('hidden'));
       document.getElementById(`sec-${sec}`).classList.remove('hidden');
       document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -684,6 +794,7 @@
       document.getElementById('page-subtitle').textContent = sub;
       if (sec === 'reports') renderReport(currentReport);
       if (sec === 'audit') renderAudit();
+      if (sec === 'users') renderUsers();
     }
     document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => showSection(btn.dataset.section)));
 
@@ -697,6 +808,90 @@
     function closeModal() {
       const overlay = document.getElementById('modal-overlay');
       overlay.classList.add('hidden'); overlay.classList.remove('flex');
+    }
+
+    // USERS MANAGEMENT (ADMIN ONLY)
+    function renderUsers() {
+      const tbody = document.getElementById('users-tbody');
+      if (!tbody) return;
+      const list = db.users || [];
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-zinc-400">لا يوجد مستخدمين إضافيين حالياً — اضغط «إضافة مستخدم جديد»</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map((u, idx) => {
+        const badges = (u.sections || []).map(sid => {
+          const s = ALL_SECTIONS.find(x => x.id === sid);
+          return s ? `<span class="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[11px] font-bold m-0.5">${s.label}</span>` : '';
+        }).join('');
+        return `<tr class="hover:bg-amber-50/40">
+          <td class="p-3 text-zinc-500">${idx+1}</td>
+          <td class="p-3 font-bold text-zinc-900">${u.name}</td>
+          <td class="p-3 font-mono text-zinc-700" dir="ltr">${u.password}</td>
+          <td class="p-3">${badges || '<span class="text-rose-500 text-xs">لا يوجد أقسام</span>'}</td>
+          <td class="p-3 text-xs"><span class="px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 font-bold">عرض وإضافة فقط (بدون تعديل/حذف)</span></td>
+          <td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse">
+            <button onclick="openUserModal('${u.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
+            <button onclick="deleteUser('${u.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openUserModal(id = null) {
+      if (!isAdmin()) return;
+      const u = id ? (db.users || []).find(x => x.id === id) : { name: '', password: '', sections: [] };
+      const checkboxes = ALL_SECTIONS.map(s => `
+        <label class="flex items-center gap-2 p-2 rounded-lg border border-zinc-200 hover:bg-amber-50 cursor-pointer text-xs font-semibold">
+          <input type="checkbox" name="sections" value="${s.id}" ${(u.sections || []).includes(s.id) ? 'checked' : ''} class="w-4 h-4 accent-amber-600" />
+          <span>${s.label}</span>
+        </label>`).join('');
+      openModal(id ? 'تعديل مستخدم وصلاحياته' : 'إضافة مستخدم جديد', `
+        <form onsubmit="saveUser(event, '${id || ''}')" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-zinc-600 mb-1">اسم المستخدم *</label>
+            <input name="name" required value="${u.name}" placeholder="مثال: أحمد (محاسب)" class="w-full px-3 py-2 border rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-zinc-600 mb-1">كلمة المرور الخاصة به *</label>
+            <input name="password" required value="${u.password}" placeholder="مثال: 1234" class="w-full px-3 py-2 border rounded-xl text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-zinc-600 mb-2">حدد الأقسام المسموح له برؤيتها والعمل عليها:</label>
+            <div class="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto p-1">${checkboxes}</div>
+          </div>
+          <div class="bg-amber-50 p-2.5 rounded-xl border gold-border text-[11px] text-amber-900">
+            <i class="fa-solid fa-lock ml-1"></i> ملاحظة: هذا المستخدم يستطيع <b>العرض والإضافة فقط</b> — التعديل والحذف محجوزان للمدير العام فقط (225566).
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm font-semibold">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ المستخدم</button>
+          </div>
+        </form>`, 'max-w-lg');
+    }
+
+    function saveUser(e, id) {
+      e.preventDefault();
+      if (!isAdmin()) return;
+      const fd = new FormData(e.target);
+      const name = fd.get('name').trim();
+      const password = normalizePass(fd.get('password'));
+      const sections = fd.getAll('sections');
+      if (password === MASTER_PASSWORD) { alert('لا يمكن استخدام نفس كلمة مرور المدير العام لمستخدم عادي!'); return; }
+      const dup = (db.users || []).find(x => normalizePass(x.password) === password && x.id !== id);
+      if (dup) { alert(`كلمة المرور مستخدمة بالفعل للمستخدم: ${dup.name}`); return; }
+      if (!db.users) db.users = [];
+      const record = { id: id || uid(), name, password, sections };
+      if (id) { const idx = db.users.findIndex(x => x.id === id); if (idx > -1) db.users[idx] = record; }
+      else db.users.push(record);
+      saveDB(); closeModal();
+    }
+
+    function deleteUser(id) {
+      if (!requirePassword('حذف مستخدم')) return;
+      if (!confirm('هل أنت متأكد من حذف هذا المستخدم؟')) return;
+      db.users = (db.users || []).filter(x => x.id !== id);
+      saveDB();
     }
 
     function getTreasuryTotals() {
@@ -748,7 +943,10 @@
       if (!tbody) return;
       if (list.length === 0) { tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-zinc-400">لا توجد بيانات مسجلة حالياً</td></tr>`; return; }
       const m = partyMeta[type];
-      tbody.innerHTML = list.map((p, idx) => `<tr class="hover:bg-amber-50/40"><td class="p-3 text-zinc-500">${idx+1}</td><td class="p-3 font-bold text-zinc-900">${p.name}</td><td class="p-3 text-zinc-600" dir="ltr">${p.phone||'-'}</td><td class="p-3 font-bold ${Number(p.balance)>0?'text-rose-600':'text-emerald-600'}">${fmt(p.balance)} ج.م</td><td class="p-3 text-zinc-500 text-xs">${p.notes||'-'}</td><td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse"><button onclick="openPartyTxModal('${type}','${p.id}','payment')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold"><i class="fa-solid fa-hand-holding-dollar"></i> ${m.payLabel}</button><button onclick="openPartyTxModal('${type}','${p.id}','debt')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-400 hover:bg-zinc-800 text-xs font-bold"><i class="fa-solid fa-plus-circle"></i> ${m.debtLabel}</button><button onclick="openStatementModal('${type}','${p.id}')" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 hover:bg-amber-200 text-xs font-bold"><i class="fa-solid fa-file-lines"></i> كشف حساب</button><button onclick="openPartyModal('${type}','${p.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 text-xs font-bold"><i class="fa-solid fa-pen"></i></button><button onclick="deleteParty('${type}','${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
+      const adminBtns = (id) => canEditOrDelete()
+        ? `<button onclick="openPartyModal('${type}','${id}')" class="px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 text-xs font-bold"><i class="fa-solid fa-pen"></i></button><button onclick="deleteParty('${type}','${id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>`
+        : '';
+      tbody.innerHTML = list.map((p, idx) => `<tr class="hover:bg-amber-50/40"><td class="p-3 text-zinc-500">${idx+1}</td><td class="p-3 font-bold text-zinc-900">${p.name}</td><td class="p-3 text-zinc-600" dir="ltr">${p.phone||'-'}</td><td class="p-3 font-bold ${Number(p.balance)>0?'text-rose-600':'text-emerald-600'}">${fmt(p.balance)} ج.م</td><td class="p-3 text-zinc-500 text-xs">${p.notes||'-'}</td><td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse"><button onclick="openPartyTxModal('${type}','${p.id}','payment')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold"><i class="fa-solid fa-hand-holding-dollar"></i> ${m.payLabel}</button><button onclick="openPartyTxModal('${type}','${p.id}','debt')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-400 hover:bg-zinc-800 text-xs font-bold"><i class="fa-solid fa-plus-circle"></i> ${m.debtLabel}</button><button onclick="openStatementModal('${type}','${p.id}')" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 hover:bg-amber-200 text-xs font-bold"><i class="fa-solid fa-file-lines"></i> كشف حساب</button>${adminBtns(p.id)}</td></tr>`).join('');
     }
     const renderCustomers = () => renderParties('customers');
     const renderManufacturing = () => renderParties('manufacturing');
@@ -756,6 +954,7 @@
     const renderPartners = () => renderParties('partners');
 
     function openPartyModal(type, id = null) {
+      if (id && !canEditOrDelete()) { alert('التعديل متاح للمدير العام فقط.'); return; }
       const m = partyMeta[type];
       const item = id ? (db[type]||[]).find(x => x.id === id) : { name: '', phone: '', balance: 0, notes: '' };
       openModal(id ? `تعديل ${m.singular}` : `إضافة ${m.singular} جديد`, `<form onsubmit="saveParty(event, '${type}', '${id||''}')" class="space-y-4"><div><label class="block text-xs font-bold text-zinc-600 mb-1">الاسم *</label><input name="name" required value="${item.name}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div><div><label class="block text-xs font-bold text-zinc-600 mb-1">رقم الهاتف (لإرسال كشف الحساب والفواتير على واتساب)</label><input name="phone" value="${item.phone||''}" placeholder="01012345678" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div><div><label class="block text-xs font-bold text-zinc-600 mb-1">${m.isDebitSide?'الرصيد الافتتاحي / الحالي عليه (ج.م)':'الرصيد المستحق للمورد (ج.م)'}</label><input type="number" step="0.01" name="balance" value="${item.balance}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div><div><label class="block text-xs font-bold text-zinc-600 mb-1">ملاحظات</label><textarea name="notes" rows="2" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none">${item.notes||''}</textarea></div><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-zinc-700 text-sm font-semibold">إلغاء</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ</button></div></form>`);
@@ -763,6 +962,7 @@
 
     function saveParty(e, type, id) {
       e.preventDefault();
+      if (id && !canEditOrDelete()) return;
       const fd = new FormData(e.target);
       const record = { id: id || uid(), name: fd.get('name').trim(), phone: fd.get('phone').trim(), balance: Number(fd.get('balance'))||0, notes: fd.get('notes').trim() };
       if (!db[type]) db[type] = [];
@@ -890,7 +1090,7 @@
       const rows = txs.map(x => {
         running += (x.debit - x.credit);
         const wBadge = x.wallet ? ` <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100">${walletShort(x.wallet)}</span>` : '';
-        const delBtn = x.source === 'manual' ? `<button onclick="deletePartyTx('${x.id}')" class="no-print text-rose-500 hover:text-rose-700"><i class="fa-solid fa-trash"></i></button>` : `<span class="text-[10px] text-zinc-400">فاتورة</span>`;
+        const delBtn = (x.source === 'manual' && canEditOrDelete()) ? `<button onclick="deletePartyTx('${x.id}')" class="no-print text-rose-500 hover:text-rose-700"><i class="fa-solid fa-trash"></i></button>` : `<span class="text-[10px] text-zinc-400">${x.source==='manual'?'-':'فاتورة'}</span>`;
         return `<tr><td class="p-2 border">${x.date}</td><td class="p-2 border">${x.desc}${wBadge}</td><td class="p-2 border font-bold">${x.debit?fmt(x.debit):'-'}</td><td class="p-2 border text-emerald-700 font-bold">${x.credit?fmt(x.credit):'-'}</td><td class="p-2 border font-extrabold">${fmt(running)}</td><td class="no-print no-capture p-2 border text-center">${delBtn}</td></tr>`;
       }).join('');
       openModal(`كشف حساب ${m.label}: ${party.name}`, `
@@ -920,18 +1120,24 @@
       const list = db[type].filter(i => i.name.toLowerCase().includes(q));
       const tbody = document.getElementById(`${type}-tbody`);
       if (list.length === 0) { tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-zinc-400">لا توجد أصناف مسجلة حالياً</td></tr>`; return; }
-      tbody.innerHTML = list.map((i, idx) => `<tr class="hover:bg-amber-50/40"><td class="p-3 text-zinc-500">${idx+1}</td><td class="p-3 font-bold">${i.name}</td><td class="p-3">${i.unit||'قطعة'}</td><td class="p-3 font-bold">${fmt(i.qty)}</td><td class="p-3">${fmt(i.price)} ج.م</td><td class="p-3 font-bold text-amber-700">${fmt(Number(i.qty)*Number(i.price))} ج.م</td><td class="p-3 text-center space-x-1 space-x-reverse"><button onclick="openStockModal('${type}','${i.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-100 text-xs font-bold"><i class="fa-solid fa-pen"></i></button><button onclick="deleteStock('${type}','${i.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
+      const adminBtns = (id) => canEditOrDelete()
+        ? `<button onclick="openStockModal('${type}','${id}')" class="px-2.5 py-1 rounded-lg bg-zinc-100 text-xs font-bold"><i class="fa-solid fa-pen"></i></button><button onclick="deleteStock('${type}','${id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>`
+        : `<span class="text-[11px] text-zinc-400">عرض</span>`;
+      tbody.innerHTML = list.map((i, idx) => `<tr class="hover:bg-amber-50/40"><td class="p-3 text-zinc-500">${idx+1}</td><td class="p-3 font-bold">${i.name}</td><td class="p-3">${i.unit||'قطعة'}</td><td class="p-3 font-bold">${fmt(i.qty)}</td><td class="p-3">${fmt(i.price)} ج.م</td><td class="p-3 font-bold text-amber-700">${fmt(Number(i.qty)*Number(i.price))} ج.م</td><td class="p-3 text-center space-x-1 space-x-reverse">${adminBtns(i.id)}</td></tr>`).join('');
     }
     const renderInventory = () => renderStock('inventory');
     const renderMaterials = () => renderStock('materials');
 
     function openStockModal(type, id = null) {
+      if (id && !canEditOrDelete()) { alert('التعديل متاح للمدير العام فقط.'); return; }
       const isInv = type === 'inventory';
       const item = id ? db[type].find(x => x.id === id) : { name: '', unit: isInv ? 'قطعة' : 'كجم', qty: 0, price: 0 };
       openModal(id ? (isInv?'تعديل منتج':'تعديل خامة') : (isInv?'إضافة منتج للمخزن':'إضافة خامة جديدة'), `<form onsubmit="saveStock(event, '${type}', '${id||''}')" class="space-y-4"><div><label class="block text-xs font-bold text-zinc-600 mb-1">الاسم *</label><input name="name" required value="${item.name}" class="w-full px-3 py-2 border rounded-xl text-sm" /></div><div class="grid grid-cols-2 gap-3"><div><label class="block text-xs font-bold text-zinc-600 mb-1">الوحدة</label><input name="unit" value="${item.unit||''}" class="w-full px-3 py-2 border rounded-xl text-sm" /></div><div><label class="block text-xs font-bold text-zinc-600 mb-1">الكمية / الوزن *</label><input type="number" step="0.01" name="qty" required value="${item.qty}" class="w-full px-3 py-2 border rounded-xl text-sm" /></div></div><div><label class="block text-xs font-bold text-zinc-600 mb-1">سعر الوحدة (ج.م) *</label><input type="number" step="0.01" name="price" required value="${item.price}" class="w-full px-3 py-2 border rounded-xl text-sm" /></div><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm">إلغاء</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ</button></div></form>`);
     }
     function saveStock(e, type, id) {
-      e.preventDefault(); const fd = new FormData(e.target);
+      e.preventDefault();
+      if (id && !canEditOrDelete()) return;
+      const fd = new FormData(e.target);
       const record = { id: id||uid(), name: fd.get('name').trim(), unit: fd.get('unit').trim()||'قطعة', qty: Number(fd.get('qty'))||0, price: Number(fd.get('price'))||0 };
       if (id) { const idx = db[type].findIndex(x => x.id === id); if (idx > -1) db[type][idx] = record; } else db[type].push(record);
       saveDB(); closeModal();
@@ -956,7 +1162,8 @@
           : [{ name: po.productName, qty: po.productQty, unit: po.productUnit||'' }];
         const prodsNames = prodsList.map(p=>p.name).join(' ، ');
         const prodsQtys = prodsList.map(p=>`+${fmt(p.qty)} ${p.unit||''}`).join(' | ');
-        return `<tr class="hover:bg-amber-50/40"><td class="p-3 font-bold">#${po.number}</td><td class="p-3">${po.date}</td><td class="p-3 text-xs text-rose-700 font-semibold">${matsTxt}</td><td class="p-3 font-bold">${prodsNames}</td><td class="p-3 font-extrabold text-emerald-700">${prodsQtys}</td><td class="p-3 text-xs text-amber-700">${po.scrapQty>0?`${fmt(po.scrapQty)} كجم`:'-'}</td><td class="p-3 text-xs text-zinc-500">${po.note||'-'}</td><td class="p-3 text-center"><button onclick="deleteProduction('${po.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+        const delBtn = canEditOrDelete() ? `<button onclick="deleteProduction('${po.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>` : `<span class="text-[11px] text-zinc-400">-</span>`;
+        return `<tr class="hover:bg-amber-50/40"><td class="p-3 font-bold">#${po.number}</td><td class="p-3">${po.date}</td><td class="p-3 text-xs text-rose-700 font-semibold">${matsTxt}</td><td class="p-3 font-bold">${prodsNames}</td><td class="p-3 font-extrabold text-emerald-700">${prodsQtys}</td><td class="p-3 text-xs text-amber-700">${po.scrapQty>0?`${fmt(po.scrapQty)} كجم`:'-'}</td><td class="p-3 text-xs text-zinc-500">${po.note||'-'}</td><td class="p-3 text-center">${delBtn}</td></tr>`;
       }).join('');
     }
     function openProductionModal() {
@@ -1068,14 +1275,20 @@
         <div class="black-gold-card rounded-2xl p-5 text-white"><div class="flex justify-between mb-3"><h4 class="font-bold text-amber-400">فودافون كاش</h4><span class="text-xs font-bold">${fmt(t.vfNet)} ج.م</span></div><div class="grid grid-cols-2 gap-2 text-xs"><div class="bg-zinc-900 p-2 rounded">وارد: ${fmt(t.vfIn)}</div><div class="bg-zinc-900 p-2 rounded">منصرف: ${fmt(t.vfOut)}</div></div></div>
         <div class="black-gold-card rounded-2xl p-5 text-white"><div class="flex justify-between mb-3"><h4 class="font-bold text-emerald-400">اتصالات كاش</h4><span class="text-xs font-bold">${fmt(t.etNet)} ج.م</span></div><div class="grid grid-cols-2 gap-2 text-xs"><div class="bg-zinc-900 p-2 rounded">وارد: ${fmt(t.etIn)}</div><div class="bg-zinc-900 p-2 rounded">منصرف: ${fmt(t.etOut)}</div></div></div>`;
       const list = [...db.treasury].reverse().filter(x => currentTreasuryFilter === 'all' || x.wallet === currentTreasuryFilter);
-      document.getElementById('treasury-tbody').innerHTML = list.length === 0 ? `<tr><td colspan="6" class="text-center py-8 text-zinc-400">لا توجد حركات</td></tr>` : list.map(x => `<tr class="hover:bg-amber-50/40"><td class="p-3">${x.date}</td><td class="p-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${walletBadgeClass(x.wallet)}">${walletLabel(x.wallet)}</span></td><td class="p-3 font-bold ${x.type==='in'?'text-emerald-600':'text-rose-600'}">${x.type==='in'?'وارد (+)':'منصرف (-)'}</td><td class="p-3 font-extrabold">${fmt(x.amount)} ج.م</td><td class="p-3 text-zinc-600">${x.note||'-'}</td><td class="p-3 text-center"><button onclick="openTreasuryModal('${x.id}')" class="px-2 py-1 rounded bg-zinc-100 text-xs"><i class="fa-solid fa-pen"></i></button> <button onclick="deleteTreasury('${x.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 text-xs"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
+      const adminBtns = (id) => canEditOrDelete()
+        ? `<button onclick="openTreasuryModal('${id}')" class="px-2 py-1 rounded bg-zinc-100 text-xs"><i class="fa-solid fa-pen"></i></button> <button onclick="deleteTreasury('${id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-600 text-xs"><i class="fa-solid fa-trash"></i></button>`
+        : `<span class="text-[11px] text-zinc-400">-</span>`;
+      document.getElementById('treasury-tbody').innerHTML = list.length === 0 ? `<tr><td colspan="6" class="text-center py-8 text-zinc-400">لا توجد حركات</td></tr>` : list.map(x => `<tr class="hover:bg-amber-50/40"><td class="p-3">${x.date}</td><td class="p-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${walletBadgeClass(x.wallet)}">${walletLabel(x.wallet)}</span></td><td class="p-3 font-bold ${x.type==='in'?'text-emerald-600':'text-rose-600'}">${x.type==='in'?'وارد (+)':'منصرف (-)'}</td><td class="p-3 font-extrabold">${fmt(x.amount)} ج.م</td><td class="p-3 text-zinc-600">${x.note||'-'}</td><td class="p-3 text-center">${adminBtns(x.id)}</td></tr>`).join('');
     }
     function openTreasuryModal(id = null) {
+      if (id && !canEditOrDelete()) { alert('التعديل متاح للمدير العام فقط.'); return; }
       const item = id ? db.treasury.find(x => x.id === id) : { date: todayISO(), wallet: 'cash', type: 'in', amount: '', note: '' };
       openModal(id?'تعديل حركة خزينة':'تسجيل حركة خزينة', `<form onsubmit="saveTreasury(event, '${id||''}')" class="space-y-4"><div class="grid grid-cols-2 gap-3"><input type="date" name="date" required value="${item.date}" class="px-3 py-2 border rounded-xl text-sm" /><select name="wallet" class="px-3 py-2 border rounded-xl text-sm"><option value="cash" ${item.wallet==='cash'?'selected':''}>كاش</option><option value="vodafone" ${item.wallet==='vodafone'?'selected':''}>فودافون كاش</option><option value="etisalat" ${item.wallet==='etisalat'?'selected':''}>اتصالات كاش</option></select></div><div class="grid grid-cols-2 gap-3"><select name="type" class="px-3 py-2 border rounded-xl text-sm"><option value="in" ${item.type==='in'?'selected':''}>وارد</option><option value="out" ${item.type==='out'?'selected':''}>منصرف</option></select><input type="number" step="0.01" name="amount" required value="${item.amount}" placeholder="المبلغ" class="px-3 py-2 border rounded-xl text-sm" /></div><input name="note" required value="${item.note||''}" placeholder="البيان" class="w-full px-3 py-2 border rounded-xl text-sm" /><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm">إلغاء</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ</button></div></form>`);
     }
     function saveTreasury(e, id) {
-      e.preventDefault(); const fd = new FormData(e.target);
+      e.preventDefault();
+      if (id && !canEditOrDelete()) return;
+      const fd = new FormData(e.target);
       const record = { id: id||uid(), date: fd.get('date'), wallet: fd.get('wallet'), type: fd.get('type'), amount: Number(fd.get('amount'))||0, note: fd.get('note').trim() };
       if (id) { const idx = db.treasury.findIndex(x => x.id === id); if (idx > -1) db.treasury[idx] = { ...db.treasury[idx], ...record }; } else db.treasury.push(record);
       saveDB(); closeModal();
@@ -1090,7 +1303,10 @@
     function renderInvoices() {
       const tbody = document.getElementById('invoices-tbody');
       if (db.invoices.length === 0) { tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-zinc-400">لا توجد فواتير مبيعات</td></tr>`; return; }
-      tbody.innerHTML = [...db.invoices].reverse().map(inv => `<tr class="hover:bg-amber-50/40"><td class="p-3 font-bold">#${inv.number}</td><td class="p-3">${inv.date}</td><td class="p-3 font-bold">${inv.customerName}</td><td class="p-3 font-bold">${fmt(inv.total)} ج.م</td><td class="p-3 text-emerald-700 font-bold">${fmt(inv.paid)} ج.م</td><td class="p-3 text-rose-600 font-bold">${fmt(inv.remaining)} ج.م</td><td class="p-3 text-center space-x-1 space-x-reverse"><button onclick="viewInvoice('${inv.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-400 text-xs font-bold"><i class="fa-solid fa-print"></i></button><button onclick="deleteInvoice('${inv.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
+      tbody.innerHTML = [...db.invoices].reverse().map(inv => {
+        const delBtn = canEditOrDelete() ? `<button onclick="deleteInvoice('${inv.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>` : '';
+        return `<tr class="hover:bg-amber-50/40"><td class="p-3 font-bold">#${inv.number}</td><td class="p-3">${inv.date}</td><td class="p-3 font-bold">${inv.customerName}</td><td class="p-3 font-bold">${fmt(inv.total)} ج.م</td><td class="p-3 text-emerald-700 font-bold">${fmt(inv.paid)} ج.م</td><td class="p-3 text-rose-600 font-bold">${fmt(inv.remaining)} ج.م</td><td class="p-3 text-center space-x-1 space-x-reverse"><button onclick="viewInvoice('${inv.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-400 text-xs font-bold"><i class="fa-solid fa-print"></i></button>${delBtn}</td></tr>`;
+      }).join('');
     }
     function openInvoiceModal() {
       if (db.customers.length === 0 || db.inventory.length === 0) { alert('برجاء إضافة عميل ومنتج أولاً.'); return; }
@@ -1154,7 +1370,10 @@
     function renderPurchases() {
       const tbody = document.getElementById('purchases-tbody');
       if (db.purchases.length === 0) { tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-zinc-400">لا توجد فواتير مشتريات</td></tr>`; return; }
-      tbody.innerHTML = [...db.purchases].reverse().map(p => `<tr class="hover:bg-amber-50/40"><td class="p-3 font-bold">#${p.number}</td><td class="p-3">${p.date}</td><td class="p-3 font-bold">${p.supplierName}</td><td class="p-3 font-bold">${fmt(p.total)} ج.م</td><td class="p-3 text-emerald-700 font-bold">${fmt(p.paid)} ج.م</td><td class="p-3 text-rose-600 font-bold">${fmt(p.remaining)} ج.م</td><td class="p-3 text-center space-x-1 space-x-reverse"><button onclick="viewPurchase('${p.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-400 text-xs font-bold"><i class="fa-solid fa-print"></i></button><button onclick="deletePurchase('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
+      tbody.innerHTML = [...db.purchases].reverse().map(p => {
+        const delBtn = canEditOrDelete() ? `<button onclick="deletePurchase('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>` : '';
+        return `<tr class="hover:bg-amber-50/40"><td class="p-3 font-bold">#${p.number}</td><td class="p-3">${p.date}</td><td class="p-3 font-bold">${p.supplierName}</td><td class="p-3 font-bold">${fmt(p.total)} ج.م</td><td class="p-3 text-emerald-700 font-bold">${fmt(p.paid)} ج.م</td><td class="p-3 text-rose-600 font-bold">${fmt(p.remaining)} ج.م</td><td class="p-3 text-center space-x-1 space-x-reverse"><button onclick="viewPurchase('${p.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-400 text-xs font-bold"><i class="fa-solid fa-print"></i></button>${delBtn}</td></tr>`;
+      }).join('');
     }
     function openPurchaseModal() {
       if (db.suppliers.length === 0 || db.materials.length === 0) { alert('برجاء إضافة مورد وخامة أولاً.'); return; }
@@ -1386,10 +1605,10 @@
     function triggerImportBackup() { if (!requirePassword('استيراد نسخة احتياطية')) return; document.getElementById('import-backup-input').value = ''; document.getElementById('import-backup-input').click(); }
     function importBackup(e) { const file = e.target.files[0]; if (!file) return; const r = new FileReader(); r.onload = () => { try { db = { ...emptyDB(), ...JSON.parse(r.result) }; saveDB(); alert('تم الاستيراد بنجاح!'); } catch (err) { alert('ملف غير صالح.'); } }; r.readAsText(file); }
     function clearAllData() { if (!requirePassword('مسح جميع البيانات')) return; if (!confirm('تحذير: سيتم مسح جميع البيانات نهائياً.')) return; db = emptyDB(); saveDB(); }
-    function refreshCurrentViews() { renderDashboard(); renderCustomers(); renderManufacturing(); renderSuppliers(); renderPartners(); renderInventory(); renderMaterials(); renderProduction(); renderTreasury(); renderInvoices(); renderPurchases(); renderAudit(); renderReport(currentReport); }
+    function refreshCurrentViews() { renderDashboard(); renderCustomers(); renderManufacturing(); renderSuppliers(); renderPartners(); renderInventory(); renderMaterials(); renderProduction(); renderTreasury(); renderInvoices(); renderPurchases(); renderAudit(); renderReport(currentReport); renderUsers(); }
 
     refreshCurrentViews();
-    lockApp('البرنامج مقفل — أدخل كلمة المرور للدخول');
+    lockApp('البرنامج مقفل — أدخل كلمة المرور الخاصة بك للدخول');
   </script>
 </body>
 </html>
