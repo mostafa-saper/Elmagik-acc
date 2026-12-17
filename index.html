@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>شركة الماجيك لتصنيع البلاستيك</title>
+  <title>شركة الماجيك لصناعة البلاستيك</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Font: Cairo -->
@@ -14,7 +14,18 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
     * { font-family: 'Cairo', sans-serif; }
-    body { background-color: #f1f5f9; }
+    body { background-color: #f4f3ef; color: #18181b; }
+    /* Gold & Black Theme Helpers */
+    .gold-gradient { background: linear-gradient(135deg, #f5d061 0%, #d4af37 50%, #aa7c11 100%); }
+    .gold-text { background: linear-gradient(135deg, #f5d061 0%, #d4af37 60%, #b8860b 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .gold-border { border-color: rgba(212, 175, 55, 0.35); }
+    .black-gold-card { background: linear-gradient(145deg, #0b0b0c 0%, #17171a 100%); border: 1px solid rgba(212, 175, 55, 0.4); }
+    .btn-gold { background: linear-gradient(135deg, #e6be44 0%, #c59b27 100%); color: #09090b; font-weight: 700; }
+    .btn-gold:hover { background: linear-gradient(135deg, #f5d061 0%, #d4af37 100%); }
+    .nav-active { background: linear-gradient(135deg, #e6be44 0%, #c59b27 100%); color: #09090b !important; box-shadow: 0 4px 14px rgba(212, 175, 55, 0.25); }
+    /* Custom Scrollbar for Sidebar */
+    aside nav::-webkit-scrollbar { width: 5px; }
+    aside nav::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.35); border-radius: 10px; }
     @media print {
       .no-print { display: none !important; }
       body { background: #fff !important; }
@@ -22,67 +33,70 @@
     }
   </style>
 </head>
-<body class="text-slate-800">
+<body class="text-zinc-900">
 
   <div class="min-h-screen flex flex-col md:flex-row">
-    <!-- Sidebar -->
-    <aside class="no-print w-full md:w-64 bg-slate-900 text-white flex flex-col shrink-0 shadow-xl">
-      <div class="p-5 border-b border-slate-800 flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-lg font-bold shadow">
-          <i class="fa-solid fa-calculator"></i>
+    <!-- Sidebar (Black & Gold Theme) -->
+    <aside class="no-print w-full md:w-72 bg-zinc-950 text-zinc-100 flex flex-col shrink-0 shadow-2xl border-l border-amber-500/25">
+      <!-- Brand / Logo Section -->
+      <div class="p-5 border-b border-amber-500/20 flex flex-col items-center text-center bg-black">
+        <div class="w-full max-w-[200px] mb-2 rounded-xl overflow-hidden border border-amber-500/30 shadow-lg bg-black p-1">
+          <img src="logo.png" alt="AL-MAGIC Logo" class="w-full h-auto object-contain mx-auto"
+               onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';" />
+          <div id="logo-fallback" style="display:none;" class="h-20 flex-col items-center justify-center bg-black rounded-lg">
+            <span class="text-2xl font-extrabold gold-text tracking-wider">AL-MAGIC</span>
+          </div>
         </div>
-        <div>
-          <h1 class="font-bold text-base leading-tight">شركة الماجيك</h1>
-          <p class="text-xs text-slate-400">مبيعات ومشتريات وجرد</p>
-        </div>
+        <h1 class="font-extrabold text-sm gold-text leading-tight">شركة الماجيك لصناعة البلاستيك</h1>
+        <p class="text-[11px] text-zinc-400 mt-0.5">إدارة المبيعات والمشتريات والجرد</p>
       </div>
 
       <nav class="p-3 flex-1 space-y-1 overflow-y-auto" id="sidebar-nav">
-        <button data-section="dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition bg-indigo-600 text-white">
+        <button data-section="dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-bold transition nav-active">
           <i class="fa-solid fa-chart-pie w-5 text-center"></i> لوحة التحكم
         </button>
-        <button data-section="customers" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        <button data-section="customers" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
           <i class="fa-solid fa-users w-5 text-center"></i> العملاء
         </button>
-        <button data-section="suppliers" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        <button data-section="suppliers" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
           <i class="fa-solid fa-truck-field w-5 text-center"></i> الموردين
         </button>
-        <button data-section="inventory" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        <button data-section="inventory" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
           <i class="fa-solid fa-boxes-stacked w-5 text-center"></i> المخزن (منتجات)
         </button>
-        <button data-section="materials" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        <button data-section="materials" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
           <i class="fa-solid fa-cubes w-5 text-center"></i> الخامات
         </button>
-        <button data-section="treasury" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        <button data-section="treasury" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
           <i class="fa-solid fa-vault w-5 text-center"></i> يومية الخزينة
         </button>
-        <button data-section="invoices" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        <button data-section="invoices" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
           <i class="fa-solid fa-file-invoice-dollar w-5 text-center"></i> فواتير المبيعات
         </button>
-        <button data-section="purchases" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        <button data-section="purchases" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
           <i class="fa-solid fa-cart-shopping w-5 text-center"></i> فواتير المشتريات
         </button>
-        <button data-section="audit" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        <button data-section="audit" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
           <i class="fa-solid fa-clipboard-check w-5 text-center"></i> الجرد وصافي الربح
         </button>
-        <button data-section="reports" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-300 hover:bg-slate-800 hover:text-white">
+        <button data-section="reports" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
           <i class="fa-solid fa-chart-line w-5 text-center"></i> التقارير الشاملة
         </button>
       </nav>
 
       <!-- Backup, Password & Clear -->
-      <div class="p-3 border-t border-slate-800 space-y-2">
-        <button onclick="openChangePasswordModal()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-400 transition">
+      <div class="p-3 border-t border-amber-500/20 space-y-2 bg-black/50">
+        <button onclick="openChangePasswordModal()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-amber-500/30 text-xs font-semibold text-amber-400 transition">
           <i class="fa-solid fa-lock"></i> تغيير كلمة المرور
         </button>
-        <button onclick="exportBackup()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-emerald-400 transition">
+        <button onclick="exportBackup()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/20 text-xs font-semibold text-emerald-400 transition">
           <i class="fa-solid fa-download"></i> تصدير نسخة احتياطية
         </button>
-        <button onclick="triggerImportBackup()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-sky-400 transition">
+        <button onclick="triggerImportBackup()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-sky-500/20 text-xs font-semibold text-sky-400 transition">
           <i class="fa-solid fa-upload"></i> استيراد نسخة احتياطية
         </button>
         <input type="file" id="import-backup-input" accept=".json" onchange="importBackup(event)" class="hidden" />
-        <button onclick="clearAllData()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 text-xs font-semibold text-rose-400 transition">
+        <button onclick="clearAllData()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 border border-rose-500/30 text-xs font-semibold text-rose-400 transition">
           <i class="fa-solid fa-trash-can"></i> مسح جميع البيانات
         </button>
       </div>
@@ -91,12 +105,15 @@
     <!-- Main Content -->
     <main class="flex-1 p-4 md:p-6 overflow-x-hidden">
       <!-- Top Bar -->
-      <header class="no-print flex flex-wrap items-center justify-between gap-3 mb-6 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-        <div>
-          <h2 id="page-title" class="text-xl font-bold text-slate-800">لوحة التحكم</h2>
-          <p id="page-subtitle" class="text-xs text-slate-500">نظرة عامة على أرصدة النظام والحركات اليومية</p>
+      <header class="no-print flex flex-wrap items-center justify-between gap-3 mb-6 black-gold-card p-4 rounded-2xl shadow-md text-white">
+        <div class="flex items-center gap-3">
+          <img src="logo.png" alt="AL-MAGIC" class="h-10 w-auto object-contain rounded-lg border border-amber-500/30 bg-black p-0.5 hidden sm:block" onerror="this.style.display='none'" />
+          <div>
+            <h2 id="page-title" class="text-xl font-extrabold gold-text">لوحة التحكم</h2>
+            <p id="page-subtitle" class="text-xs text-zinc-400">نظرة عامة على أرصدة شركة الماجيك لصناعة البلاستيك</p>
+          </div>
         </div>
-        <div class="flex items-center gap-2 text-xs text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg">
+        <div class="flex items-center gap-2 text-xs text-amber-300 bg-zinc-900 border border-amber-500/30 px-3 py-1.5 rounded-lg">
           <i class="fa-regular fa-calendar"></i>
           <span id="today-date"></span>
         </div>
@@ -109,32 +126,32 @@
         <section id="sec-dashboard" class="app-section space-y-6">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="dashboard-kpis"></div>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
-              <h3 class="font-bold text-slate-800 mb-3 flex items-center gap-2">
-                <i class="fa-solid fa-vault text-indigo-600"></i> ملخص الخزينة
+            <div class="bg-white rounded-2xl p-5 shadow-sm border gold-border">
+              <h3 class="font-bold text-zinc-900 mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-vault text-amber-600"></i> ملخص الخزينة
               </h3>
               <div class="grid grid-cols-2 gap-3" id="dashboard-treasury-summary"></div>
             </div>
-            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
-              <h3 class="font-bold text-slate-800 mb-3 flex items-center gap-2">
-                <i class="fa-solid fa-clock-rotate-left text-indigo-600"></i> أحدث الفواتير
+            <div class="bg-white rounded-2xl p-5 shadow-sm border gold-border">
+              <h3 class="font-bold text-zinc-900 mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left text-amber-600"></i> أحدث الفواتير
               </h3>
-              <div id="dashboard-recent-invoices" class="text-sm text-slate-500"></div>
+              <div id="dashboard-recent-invoices" class="text-sm text-zinc-500"></div>
             </div>
           </div>
         </section>
 
         <!-- 2. CUSTOMERS -->
         <section id="sec-customers" class="app-section hidden space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-            <input type="text" id="search-customers" oninput="renderCustomers()" placeholder="ابحث عن عميل بالاسم أو الهاتف..." class="w-full sm:w-72 px-4 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            <button onclick="openPartyModal('customers')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl flex items-center gap-2 transition">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
+            <input type="text" id="search-customers" oninput="renderCustomers()" placeholder="ابحث عن عميل بالاسم أو الهاتف..." class="w-full sm:w-72 px-4 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <button onclick="openPartyModal('customers')" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
               <i class="fa-solid fa-plus"></i> إضافة عميل
             </button>
           </div>
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+          <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto">
             <table class="w-full text-sm text-right">
-              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <thead class="bg-zinc-950 text-amber-400">
                 <tr>
                   <th class="p-3 font-bold">#</th>
                   <th class="p-3 font-bold">اسم العميل</th>
@@ -144,22 +161,22 @@
                   <th class="p-3 font-bold text-center">إجراءات وكشف حساب</th>
                 </tr>
               </thead>
-              <tbody id="customers-tbody" class="divide-y divide-slate-100"></tbody>
+              <tbody id="customers-tbody" class="divide-y divide-zinc-100"></tbody>
             </table>
           </div>
         </section>
 
         <!-- 3. SUPPLIERS -->
         <section id="sec-suppliers" class="app-section hidden space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-            <input type="text" id="search-suppliers" oninput="renderSuppliers()" placeholder="ابحث عن مورد بالاسم أو الهاتف..." class="w-full sm:w-72 px-4 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            <button onclick="openPartyModal('suppliers')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl flex items-center gap-2 transition">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
+            <input type="text" id="search-suppliers" oninput="renderSuppliers()" placeholder="ابحث عن مورد بالاسم أو الهاتف..." class="w-full sm:w-72 px-4 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <button onclick="openPartyModal('suppliers')" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
               <i class="fa-solid fa-plus"></i> إضافة مورد
             </button>
           </div>
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+          <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto">
             <table class="w-full text-sm text-right">
-              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <thead class="bg-zinc-950 text-amber-400">
                 <tr>
                   <th class="p-3 font-bold">#</th>
                   <th class="p-3 font-bold">اسم المورد</th>
@@ -169,22 +186,22 @@
                   <th class="p-3 font-bold text-center">إجراءات وكشف حساب</th>
                 </tr>
               </thead>
-              <tbody id="suppliers-tbody" class="divide-y divide-slate-100"></tbody>
+              <tbody id="suppliers-tbody" class="divide-y divide-zinc-100"></tbody>
             </table>
           </div>
         </section>
 
         <!-- 4. INVENTORY -->
         <section id="sec-inventory" class="app-section hidden space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-            <input type="text" id="search-inventory" oninput="renderInventory()" placeholder="ابحث عن صنف في المخزن..." class="w-full sm:w-72 px-4 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            <button onclick="openStockModal('inventory')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl flex items-center gap-2 transition">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
+            <input type="text" id="search-inventory" oninput="renderInventory()" placeholder="ابحث عن صنف في المخزن..." class="w-full sm:w-72 px-4 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <button onclick="openStockModal('inventory')" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
               <i class="fa-solid fa-plus"></i> إضافة منتج
             </button>
           </div>
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+          <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto">
             <table class="w-full text-sm text-right">
-              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <thead class="bg-zinc-950 text-amber-400">
                 <tr>
                   <th class="p-3 font-bold">#</th>
                   <th class="p-3 font-bold">اسم المنتج</th>
@@ -195,22 +212,22 @@
                   <th class="p-3 font-bold text-center">إجراءات</th>
                 </tr>
               </thead>
-              <tbody id="inventory-tbody" class="divide-y divide-slate-100"></tbody>
+              <tbody id="inventory-tbody" class="divide-y divide-zinc-100"></tbody>
             </table>
           </div>
         </section>
 
         <!-- 5. MATERIALS -->
         <section id="sec-materials" class="app-section hidden space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-            <input type="text" id="search-materials" oninput="renderMaterials()" placeholder="ابحث عن خامة..." class="w-full sm:w-72 px-4 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            <button onclick="openStockModal('materials')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl flex items-center gap-2 transition">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
+            <input type="text" id="search-materials" oninput="renderMaterials()" placeholder="ابحث عن خامة..." class="w-full sm:w-72 px-4 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <button onclick="openStockModal('materials')" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
               <i class="fa-solid fa-plus"></i> إضافة خامة
             </button>
           </div>
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+          <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto">
             <table class="w-full text-sm text-right">
-              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <thead class="bg-zinc-950 text-amber-400">
                 <tr>
                   <th class="p-3 font-bold">#</th>
                   <th class="p-3 font-bold">اسم الخامة</th>
@@ -221,7 +238,7 @@
                   <th class="p-3 font-bold text-center">إجراءات</th>
                 </tr>
               </thead>
-              <tbody id="materials-tbody" class="divide-y divide-slate-100"></tbody>
+              <tbody id="materials-tbody" class="divide-y divide-zinc-100"></tbody>
             </table>
           </div>
         </section>
@@ -229,19 +246,19 @@
         <!-- 6. TREASURY -->
         <section id="sec-treasury" class="app-section hidden space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="treasury-cards"></div>
-          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
             <div class="flex flex-wrap items-center gap-2">
-              <button onclick="setTreasuryFilter('all')" id="tfilter-all" class="tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white">الكل</button>
-              <button onclick="setTreasuryFilter('cash')" id="tfilter-cash" class="tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">نقدياً (كاش)</button>
-              <button onclick="setTreasuryFilter('vodafone')" id="tfilter-vodafone" class="tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">محفظة فودافون كاش</button>
+              <button onclick="setTreasuryFilter('all')" id="tfilter-all" class="tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold btn-gold">الكل</button>
+              <button onclick="setTreasuryFilter('cash')" id="tfilter-cash" class="tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700 hover:bg-zinc-200">نقدياً (كاش)</button>
+              <button onclick="setTreasuryFilter('vodafone')" id="tfilter-vodafone" class="tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700 hover:bg-zinc-200">محفظة فودافون كاش</button>
             </div>
-            <button onclick="openTreasuryModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl flex items-center gap-2 transition">
+            <button onclick="openTreasuryModal()" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
               <i class="fa-solid fa-plus"></i> تسجيل حركة جديدة
             </button>
           </div>
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+          <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto">
             <table class="w-full text-sm text-right">
-              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <thead class="bg-zinc-950 text-amber-400">
                 <tr>
                   <th class="p-3 font-bold">التاريخ</th>
                   <th class="p-3 font-bold">الخزينة</th>
@@ -251,22 +268,22 @@
                   <th class="p-3 font-bold text-center">إجراءات</th>
                 </tr>
               </thead>
-              <tbody id="treasury-tbody" class="divide-y divide-slate-100"></tbody>
+              <tbody id="treasury-tbody" class="divide-y divide-zinc-100"></tbody>
             </table>
           </div>
         </section>
 
         <!-- 7. SALES INVOICES -->
         <section id="sec-invoices" class="app-section hidden space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-            <p class="text-sm text-slate-600">الفاتورة تخصم تلقائياً من <b>المخزن</b>، وتضيف المتبقي على <b>العميل</b>، وتسجل المدفوع في <b>الخزينة</b>.</p>
-            <button onclick="openInvoiceModal()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl flex items-center gap-2 transition">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
+            <p class="text-sm text-zinc-600">الفاتورة تخصم تلقائياً من <b>المخزن</b>، وتضيف المتبقي على <b>العميل</b>، وتسجل المدفوع في <b>الخزينة</b>.</p>
+            <button onclick="openInvoiceModal()" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
               <i class="fa-solid fa-file-circle-plus"></i> فاتورة مبيعات جديدة
             </button>
           </div>
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+          <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto">
             <table class="w-full text-sm text-right">
-              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <thead class="bg-zinc-950 text-amber-400">
                 <tr>
                   <th class="p-3 font-bold">رقم الفاتورة</th>
                   <th class="p-3 font-bold">التاريخ</th>
@@ -277,22 +294,22 @@
                   <th class="p-3 font-bold text-center">إجراءات</th>
                 </tr>
               </thead>
-              <tbody id="invoices-tbody" class="divide-y divide-slate-100"></tbody>
+              <tbody id="invoices-tbody" class="divide-y divide-zinc-100"></tbody>
             </table>
           </div>
         </section>
 
         <!-- 8. PURCHASE INVOICES -->
         <section id="sec-purchases" class="app-section hidden space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-            <p class="text-sm text-slate-600">الفاتورة تضيف تلقائياً إلى <b>الخامات</b>، وتضيف المتبقي لحساب <b>المورد</b>، وتسجل المدفوع كـ <b>منصرف في الخزينة</b>.</p>
-            <button onclick="openPurchaseModal()" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold rounded-xl flex items-center gap-2 transition">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
+            <p class="text-sm text-zinc-600">الفاتورة تضيف تلقائياً إلى <b>الخامات</b>، وتضيف المتبقي لحساب <b>المورد</b>، وتسجل المدفوع كـ <b>منصرف في الخزينة</b>.</p>
+            <button onclick="openPurchaseModal()" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
               <i class="fa-solid fa-cart-plus"></i> فاتورة مشتريات جديدة
             </button>
           </div>
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+          <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto">
             <table class="w-full text-sm text-right">
-              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <thead class="bg-zinc-950 text-amber-400">
                 <tr>
                   <th class="p-3 font-bold">رقم الفاتورة</th>
                   <th class="p-3 font-bold">التاريخ</th>
@@ -303,26 +320,26 @@
                   <th class="p-3 font-bold text-center">إجراءات</th>
                 </tr>
               </thead>
-              <tbody id="purchases-tbody" class="divide-y divide-slate-100"></tbody>
+              <tbody id="purchases-tbody" class="divide-y divide-zinc-100"></tbody>
             </table>
           </div>
         </section>
 
         <!-- 9. AUDIT & NET PROFIT -->
         <section id="sec-audit" class="app-section hidden space-y-5">
-          <div class="no-print bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-end justify-between gap-4">
+          <div class="no-print bg-white p-4 rounded-2xl shadow-sm border gold-border flex flex-wrap items-end justify-between gap-4">
             <div class="flex flex-wrap items-end gap-3">
               <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">حساب صافي الربح من تاريخ:</label>
-                <input type="date" id="audit-from" onchange="renderAudit()" class="px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+                <label class="block text-xs font-bold text-zinc-600 mb-1">حساب صافي الربح من تاريخ:</label>
+                <input type="date" id="audit-from" onchange="renderAudit()" class="px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-500" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">إلى تاريخ:</label>
-                <input type="date" id="audit-to" onchange="renderAudit()" class="px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+                <label class="block text-xs font-bold text-zinc-600 mb-1">إلى تاريخ:</label>
+                <input type="date" id="audit-to" onchange="renderAudit()" class="px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-500" />
               </div>
-              <button onclick="resetAuditDates()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">كل المدة</button>
+              <button onclick="resetAuditDates()" class="px-3 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-bold">كل المدة</button>
             </div>
-            <button onclick="window.print()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold rounded-xl flex items-center gap-2">
+            <button onclick="window.print()" class="px-4 py-2 bg-zinc-950 hover:bg-zinc-800 text-amber-400 border border-amber-500/40 text-sm font-semibold rounded-xl flex items-center gap-2">
               <i class="fa-solid fa-print"></i> طباعة الجرد الشامل
             </button>
           </div>
@@ -331,20 +348,20 @@
 
         <!-- 10. REPORTS -->
         <section id="sec-reports" class="app-section hidden space-y-4">
-          <div class="no-print flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+          <div class="no-print flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
             <div class="flex flex-wrap gap-2">
-              <button onclick="renderReport('customers')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white" data-rep="customers">أرصدة العملاء</button>
-              <button onclick="renderReport('suppliers')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700" data-rep="suppliers">أرصدة الموردين</button>
-              <button onclick="renderReport('stock')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700" data-rep="stock">جرد المخزن والخامات</button>
-              <button onclick="renderReport('treasury')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700" data-rep="treasury">حركة الخزينة</button>
-              <button onclick="renderReport('sales')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700" data-rep="sales">تقرير المبيعات</button>
-              <button onclick="renderReport('purchases')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700" data-rep="purchases">تقرير المشتريات</button>
+              <button onclick="renderReport('customers')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold btn-gold" data-rep="customers">أرصدة العملاء</button>
+              <button onclick="renderReport('suppliers')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700" data-rep="suppliers">أرصدة الموردين</button>
+              <button onclick="renderReport('stock')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700" data-rep="stock">جرد المخزن والخامات</button>
+              <button onclick="renderReport('treasury')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700" data-rep="treasury">حركة الخزينة</button>
+              <button onclick="renderReport('sales')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700" data-rep="sales">تقرير المبيعات</button>
+              <button onclick="renderReport('purchases')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700" data-rep="purchases">تقرير المشتريات</button>
             </div>
-            <button onclick="window.print()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-xl flex items-center gap-2">
+            <button onclick="window.print()" class="px-4 py-2 bg-zinc-950 hover:bg-zinc-800 text-amber-400 border border-amber-500/40 text-xs font-semibold rounded-xl flex items-center gap-2">
               <i class="fa-solid fa-print"></i> طباعة التقرير
             </button>
           </div>
-          <div id="report-content" class="print-area bg-white rounded-2xl p-6 shadow-sm border border-slate-200"></div>
+          <div id="report-content" class="print-area bg-white rounded-2xl p-6 shadow-sm border gold-border"></div>
         </section>
 
       </div>
@@ -352,11 +369,11 @@
   </div>
 
   <!-- GENERIC MODAL -->
-  <div id="modal-overlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div id="modal-box" class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
-      <div class="no-print flex items-center justify-between mb-4 border-b border-slate-100 pb-3">
-        <h3 id="modal-title" class="text-lg font-bold text-slate-800"></h3>
-        <button onclick="closeModal()" class="text-slate-400 hover:text-rose-500 text-xl"><i class="fa-solid fa-xmark"></i></button>
+  <div id="modal-overlay" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div id="modal-box" class="bg-white rounded-2xl shadow-2xl border-2 border-amber-500/40 w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+      <div class="no-print flex items-center justify-between mb-4 border-b border-zinc-200 pb-3">
+        <h3 id="modal-title" class="text-lg font-extrabold text-zinc-900"></h3>
+        <button onclick="closeModal()" class="text-zinc-400 hover:text-rose-500 text-xl"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div id="modal-body"></div>
     </div>
@@ -384,20 +401,20 @@
       openModal('تغيير كلمة المرور', `
         <form onsubmit="saveNewPassword(event)" class="space-y-4">
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">كلمة المرور الحالية * (الافتراضية: 1234)</label>
-            <input type="password" name="oldPass" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+            <label class="block text-xs font-bold text-zinc-600 mb-1">كلمة المرور الحالية * (الافتراضية: 1234)</label>
+            <input type="password" name="oldPass" required class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">كلمة المرور الجديدة *</label>
-            <input type="password" name="newPass" required minlength="3" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+            <label class="block text-xs font-bold text-zinc-600 mb-1">كلمة المرور الجديدة *</label>
+            <input type="password" name="newPass" required minlength="3" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">تأكيد كلمة المرور الجديدة *</label>
-            <input type="password" name="confirmPass" required minlength="3" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+            <label class="block text-xs font-bold text-zinc-600 mb-1">تأكيد كلمة المرور الجديدة *</label>
+            <input type="password" name="confirmPass" required minlength="3" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-500" />
           </div>
           <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">إلغاء</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold">حفظ كلمة المرور</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-zinc-700 text-sm font-semibold">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ كلمة المرور</button>
           </div>
         </form>
       `);
@@ -409,28 +426,16 @@
       const oldPass = fd.get('oldPass');
       const newPass = fd.get('newPass');
       const confirmPass = fd.get('confirmPass');
-      if (oldPass !== getAdminPassword()) {
-        alert('كلمة المرور الحالية غير صحيحة!');
-        return;
-      }
-      if (newPass !== confirmPass) {
-        alert('كلمة المرور الجديدة غير متطابقة!');
-        return;
-      }
+      if (oldPass !== getAdminPassword()) { alert('كلمة المرور الحالية غير صحيحة!'); return; }
+      if (newPass !== confirmPass) { alert('كلمة المرور الجديدة غير متطابقة!'); return; }
       localStorage.setItem(PASSWORD_KEY, newPass);
       alert('تم تغيير كلمة المرور بنجاح.');
       closeModal();
     }
 
     const emptyDB = () => ({
-      customers: [],
-      suppliers: [],
-      inventory: [],
-      materials: [],
-      treasury: [],
-      invoices: [],
-      purchases: [],
-      partyTx: []
+      customers: [], suppliers: [], inventory: [], materials: [],
+      treasury: [], invoices: [], purchases: [], partyTx: []
     });
 
     let db = (() => {
@@ -456,7 +461,7 @@
 
     // Navigation
     const sectionTitles = {
-      dashboard: ['لوحة التحكم', 'نظرة عامة على أرصدة النظام والحركات اليومية'],
+      dashboard: ['لوحة التحكم', 'نظرة عامة على أرصدة شركة الماجيك لصناعة البلاستيك'],
       customers: ['إدارة العملاء', 'إضافة، تعديل، تسجيل دفعات، وعرض كشف حساب كل عميل'],
       suppliers: ['إدارة الموردين', 'إضافة، تعديل، تسجيل سداد، وعرض كشف حساب كل مورد'],
       inventory: ['المخزن (المنتجات التامة)', 'متابعة الكميات المتاحة والأسعار وقيمة المخزون'],
@@ -473,8 +478,8 @@
       document.getElementById(`sec-${sec}`).classList.remove('hidden');
       document.querySelectorAll('.nav-btn').forEach(btn => {
         btn.className = btn.dataset.section === sec
-          ? 'nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition bg-indigo-600 text-white'
-          : 'nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-slate-300 hover:bg-slate-800 hover:text-white';
+          ? 'nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-bold transition nav-active'
+          : 'nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400';
       });
       const [title, sub] = sectionTitles[sec];
       document.getElementById('page-title').textContent = title;
@@ -491,7 +496,7 @@
     function openModal(title, html, maxWidth = 'max-w-lg') {
       document.getElementById('modal-title').textContent = title;
       document.getElementById('modal-body').innerHTML = html;
-      document.getElementById('modal-box').className = `bg-white rounded-2xl shadow-2xl w-full ${maxWidth} max-h-[90vh] overflow-y-auto p-6`;
+      document.getElementById('modal-box').className = `bg-white rounded-2xl shadow-2xl border-2 border-amber-500/40 w-full ${maxWidth} max-h-[90vh] overflow-y-auto p-6`;
       const overlay = document.getElementById('modal-overlay');
       overlay.classList.remove('hidden');
       overlay.classList.add('flex');
@@ -525,43 +530,43 @@
       const { cashNet, vfNet } = getTreasuryTotals();
 
       const kpis = [
-        { label: 'إجمالي أرصدة العملاء', val: fmt(totalCustBal) + ' ج.م', icon: 'fa-users', color: 'text-indigo-600 bg-indigo-50', sub: `${db.customers.length} عميل` },
-        { label: 'إجمالي أرصدة الموردين', val: fmt(totalSuppBal) + ' ج.م', icon: 'fa-truck-field', color: 'text-amber-600 bg-amber-50', sub: `${db.suppliers.length} مورد` },
-        { label: 'قيمة المخزن (منتجات)', val: fmt(invVal) + ' ج.م', icon: 'fa-boxes-stacked', color: 'text-emerald-600 bg-emerald-50', sub: `${db.inventory.length} صنف` },
-        { label: 'قيمة الخامات', val: fmt(matVal) + ' ج.م', icon: 'fa-cubes', color: 'text-sky-600 bg-sky-50', sub: `${db.materials.length} خامة` },
+        { label: 'إجمالي أرصدة العملاء', val: fmt(totalCustBal) + ' ج.م', icon: 'fa-users', sub: `${db.customers.length} عميل` },
+        { label: 'إجمالي أرصدة الموردين', val: fmt(totalSuppBal) + ' ج.م', icon: 'fa-truck-field', sub: `${db.suppliers.length} مورد` },
+        { label: 'قيمة المخزن (منتجات)', val: fmt(invVal) + ' ج.م', icon: 'fa-boxes-stacked', sub: `${db.inventory.length} صنف` },
+        { label: 'قيمة الخامات', val: fmt(matVal) + ' ج.م', icon: 'fa-cubes', sub: `${db.materials.length} خامة` },
       ];
 
       document.getElementById('dashboard-kpis').innerHTML = kpis.map(k => `
-        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border gold-border flex items-center justify-between hover:shadow-md transition">
           <div>
-            <p class="text-xs font-semibold text-slate-500">${k.label}</p>
-            <p class="text-lg font-extrabold text-slate-800 mt-1">${k.val}</p>
-            <p class="text-xs text-slate-400 mt-0.5">${k.sub}</p>
+            <p class="text-xs font-semibold text-zinc-500">${k.label}</p>
+            <p class="text-lg font-extrabold text-zinc-900 mt-1">${k.val}</p>
+            <p class="text-xs text-amber-700 font-semibold mt-0.5">${k.sub}</p>
           </div>
-          <div class="w-12 h-12 rounded-xl flex items-center justify-center text-xl ${k.color}">
+          <div class="w-12 h-12 rounded-xl flex items-center justify-center text-xl bg-zinc-950 text-amber-400 border border-amber-500/40 shadow">
             <i class="fa-solid ${k.icon}"></i>
           </div>
         </div>
       `).join('');
 
       document.getElementById('dashboard-treasury-summary').innerHTML = `
-        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-100">
-          <p class="text-xs font-bold text-emerald-700"><i class="fa-solid fa-money-bill-wave ml-1"></i> الخزينة النقدية (كاش)</p>
-          <p class="text-lg font-extrabold text-emerald-900 mt-1">${fmt(cashNet)} ج.م</p>
+        <div class="p-4 rounded-xl bg-zinc-950 text-white border border-amber-500/40">
+          <p class="text-xs font-bold text-amber-400"><i class="fa-solid fa-money-bill-wave ml-1"></i> الخزينة النقدية (كاش)</p>
+          <p class="text-lg font-extrabold mt-1">${fmt(cashNet)} ج.م</p>
         </div>
-        <div class="p-4 rounded-xl bg-rose-50 border border-rose-100">
-          <p class="text-xs font-bold text-rose-700"><i class="fa-solid fa-mobile-screen-button ml-1"></i> محفظة فودافون كاش</p>
-          <p class="text-lg font-extrabold text-rose-900 mt-1">${fmt(vfNet)} ج.م</p>
+        <div class="p-4 rounded-xl bg-zinc-950 text-white border border-amber-500/40">
+          <p class="text-xs font-bold text-amber-400"><i class="fa-solid fa-mobile-screen-button ml-1"></i> محفظة فودافون كاش</p>
+          <p class="text-lg font-extrabold mt-1">${fmt(vfNet)} ج.م</p>
         </div>
       `;
 
       const recent = [...db.invoices].reverse().slice(0, 5);
       document.getElementById('dashboard-recent-invoices').innerHTML = recent.length === 0
-        ? '<p class="text-center py-6 text-slate-400">لا توجد فواتير مسجلة حتى الآن</p>'
-        : `<div class="divide-y divide-slate-100">${recent.map(inv => `
+        ? '<p class="text-center py-6 text-zinc-400">لا توجد فواتير مسجلة حتى الآن</p>'
+        : `<div class="divide-y divide-zinc-100">${recent.map(inv => `
             <div class="py-2 flex items-center justify-between text-xs">
-              <div><span class="font-bold text-slate-700">#${inv.number}</span> — ${inv.customerName}</div>
-              <span class="font-bold text-indigo-600">${fmt(inv.total)} ج.م</span>
+              <div><span class="font-bold text-zinc-900">#${inv.number}</span> — ${inv.customerName}</div>
+              <span class="font-bold text-amber-700">${fmt(inv.total)} ج.م</span>
             </div>`).join('')}</div>`;
     }
 
@@ -571,28 +576,28 @@
       const list = db[type].filter(p => p.name.toLowerCase().includes(q) || (p.phone || '').includes(q));
       const tbody = document.getElementById(`${type}-tbody`);
       if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-400">لا توجد بيانات مسجلة حالياً</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-zinc-400">لا توجد بيانات مسجلة حالياً</td></tr>`;
         return;
       }
       const isCust = type === 'customers';
       tbody.innerHTML = list.map((p, idx) => `
-        <tr class="hover:bg-slate-50">
-          <td class="p-3 text-slate-500">${idx + 1}</td>
-          <td class="p-3 font-bold text-slate-800">${p.name}</td>
-          <td class="p-3 text-slate-600" dir="ltr">${p.phone || '-'}</td>
+        <tr class="hover:bg-amber-50/40">
+          <td class="p-3 text-zinc-500">${idx + 1}</td>
+          <td class="p-3 font-bold text-zinc-900">${p.name}</td>
+          <td class="p-3 text-zinc-600" dir="ltr">${p.phone || '-'}</td>
           <td class="p-3 font-bold ${Number(p.balance) > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(p.balance)} ج.م</td>
-          <td class="p-3 text-slate-500 text-xs">${p.notes || '-'}</td>
+          <td class="p-3 text-zinc-500 text-xs">${p.notes || '-'}</td>
           <td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse">
             <button onclick="openPartyTxModal('${type}','${p.id}','payment')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold">
               <i class="fa-solid fa-hand-holding-dollar"></i> ${isCust ? 'تحصيل' : 'سداد'}
             </button>
-            <button onclick="openPartyTxModal('${type}','${p.id}','debt')" class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-bold">
+            <button onclick="openPartyTxModal('${type}','${p.id}','debt')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-400 hover:bg-zinc-800 text-xs font-bold">
               <i class="fa-solid fa-plus-circle"></i> ${isCust ? 'مديونية' : 'مشتريات'}
             </button>
-            <button onclick="openStatementModal('${type}','${p.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold">
+            <button onclick="openStatementModal('${type}','${p.id}')" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 hover:bg-amber-200 text-xs font-bold">
               <i class="fa-solid fa-file-lines"></i> كشف حساب
             </button>
-            <button onclick="openPartyModal('${type}','${p.id}')" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
+            <button onclick="openPartyModal('${type}','${p.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
             <button onclick="deleteParty('${type}','${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
           </td>
         </tr>
@@ -607,24 +612,24 @@
       openModal(id ? (isCust ? 'تعديل عميل' : 'تعديل مورد') : (isCust ? 'إضافة عميل جديد' : 'إضافة مورد جديد'), `
         <form onsubmit="saveParty(event, '${type}', '${id || ''}')" class="space-y-4">
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">الاسم *</label>
-            <input name="name" required value="${item.name}" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            <label class="block text-xs font-bold text-zinc-600 mb-1">الاسم *</label>
+            <input name="name" required value="${item.name}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">رقم الهاتف</label>
-            <input name="phone" value="${item.phone || ''}" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            <label class="block text-xs font-bold text-zinc-600 mb-1">رقم الهاتف</label>
+            <input name="phone" value="${item.phone || ''}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">${isCust ? 'الرصيد الافتتاحي / الحالي (ج.م)' : 'الرصيد المستحق للمورد (ج.م)'}</label>
-            <input type="number" step="0.01" name="balance" value="${item.balance}" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            <label class="block text-xs font-bold text-zinc-600 mb-1">${isCust ? 'الرصيد الافتتاحي / الحالي (ج.م)' : 'الرصيد المستحق للمورد (ج.م)'}</label>
+            <input type="number" step="0.01" name="balance" value="${item.balance}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">ملاحظات</label>
-            <textarea name="notes" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none">${item.notes || ''}</textarea>
+            <label class="block text-xs font-bold text-zinc-600 mb-1">ملاحظات</label>
+            <textarea name="notes" rows="2" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 outline-none">${item.notes || ''}</textarea>
           </div>
           <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">إلغاء</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">حفظ</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-zinc-700 text-sm font-semibold">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ</button>
           </div>
         </form>
       `);
@@ -670,35 +675,35 @@
 
       openModal(title, `
         <form onsubmit="savePartyTx(event, '${type}', '${partyId}', '${kind}')" class="space-y-4">
-          <div class="bg-slate-50 p-3 rounded-xl text-xs text-slate-600 flex justify-between">
+          <div class="bg-zinc-50 p-3 rounded-xl text-xs text-zinc-600 flex justify-between border gold-border">
             <span>الرصيد الحالي:</span>
-            <span class="font-bold text-slate-900">${fmt(party.balance)} ج.م</span>
+            <span class="font-bold text-zinc-900">${fmt(party.balance)} ج.م</span>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">التاريخ *</label>
-              <input type="date" name="date" required value="${todayISO()}" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
+              <label class="block text-xs font-bold text-zinc-600 mb-1">التاريخ *</label>
+              <input type="date" name="date" required value="${todayISO()}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">المبلغ (ج.م) *</label>
-              <input type="number" step="0.01" min="0.01" name="amount" required placeholder="0.00" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
+              <label class="block text-xs font-bold text-zinc-600 mb-1">المبلغ (ج.م) *</label>
+              <input type="number" step="0.01" min="0.01" name="amount" required placeholder="0.00" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" />
             </div>
           </div>
           ${isPay ? `
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">الخزينة (يُسجل تلقائياً في اليومية) *</label>
-            <select name="wallet" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none">
+            <label class="block text-xs font-bold text-zinc-600 mb-1">الخزينة (يُسجل تلقائياً في اليومية) *</label>
+            <select name="wallet" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none">
               <option value="cash">نقدياً (كاش)</option>
               <option value="vodafone">محفظة فودافون كاش</option>
             </select>
           </div>` : ''}
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">البيان / ملاحظات *</label>
-            <input name="note" required placeholder="${isPay ? (isCust ? 'دفعة تحت الحساب' : 'سداد جزء من الحساب') : 'رقم الفاتورة أو سبب المديونية'}" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
+            <label class="block text-xs font-bold text-zinc-600 mb-1">البيان / ملاحظات *</label>
+            <input name="note" required placeholder="${isPay ? (isCust ? 'دفعة تحت الحساب' : 'سداد جزء من الحساب') : 'رقم الفاتورة أو سبب المديونية'}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" />
           </div>
           <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">إلغاء</button>
-            <button type="submit" class="px-5 py-2 rounded-xl ${isPay ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-sky-600 hover:bg-sky-700'} text-white text-sm font-semibold">حفظ الحركة</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-zinc-700 text-sm font-semibold">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ الحركة</button>
           </div>
         </form>
       `);
@@ -720,29 +725,15 @@
         party.balance = Math.max(0, (Number(party.balance) || 0) - amount);
         treasuryId = uid();
         db.treasury.push({
-          id: treasuryId,
-          date,
-          wallet,
-          type: isCust ? 'in' : 'out',
-          amount,
+          id: treasuryId, date, wallet,
+          type: isCust ? 'in' : 'out', amount,
           note: `${isCust ? 'تحصيل من عميل' : 'سداد لمورد'}: ${party.name} (${note})`
         });
       } else {
         party.balance = (Number(party.balance) || 0) + amount;
       }
 
-      db.partyTx.push({
-        id: uid(),
-        partyType: type,
-        partyId,
-        date,
-        kind,
-        amount,
-        wallet: kind === 'payment' ? wallet : null,
-        note,
-        treasuryId
-      });
-
+      db.partyTx.push({ id: uid(), partyType: type, partyId, date, kind, amount, wallet: kind === 'payment' ? wallet : null, note, treasuryId });
       saveDB();
       closeModal();
     }
@@ -757,9 +748,7 @@
         if (tx.kind === 'payment') party.balance = (Number(party.balance) || 0) + tx.amount;
         else party.balance = Math.max(0, (Number(party.balance) || 0) - tx.amount);
       }
-      if (tx.treasuryId) {
-        db.treasury = db.treasury.filter(t => t.id !== tx.treasuryId);
-      }
+      if (tx.treasuryId) db.treasury = db.treasury.filter(t => t.id !== tx.treasuryId);
       db.partyTx = db.partyTx.filter(x => x.id !== txId);
       saveDB();
       openStatementModal(tx.partyType, tx.partyId);
@@ -774,37 +763,26 @@
       const txs = db.partyTx
         .filter(x => x.partyType === type && x.partyId === partyId)
         .map(x => ({
-          id: x.id,
-          date: x.date,
-          desc: x.note,
+          id: x.id, date: x.date, desc: x.note,
           debit: x.kind === 'debt' ? x.amount : 0,
           credit: x.kind === 'payment' ? x.amount : 0,
-          source: 'manual',
-          wallet: x.wallet
+          source: 'manual', wallet: x.wallet
         }));
 
       if (isCust) {
         db.invoices.filter(inv => inv.customerId === partyId).forEach(inv => {
           txs.push({
-            id: inv.id,
-            date: inv.date,
+            id: inv.id, date: inv.date,
             desc: `فاتورة مبيعات #${inv.number} (إجمالي: ${fmt(inv.total)} | مدفوع: ${fmt(inv.paid)})`,
-            debit: inv.remaining,
-            credit: 0,
-            source: 'invoice',
-            wallet: null
+            debit: inv.remaining, credit: 0, source: 'invoice', wallet: null
           });
         });
       } else {
         db.purchases.filter(p => p.supplierId === partyId).forEach(p => {
           txs.push({
-            id: p.id,
-            date: p.date,
+            id: p.id, date: p.date,
             desc: `فاتورة مشتريات #${p.number} (إجمالي: ${fmt(p.total)} | مدفوع: ${fmt(p.paid)})`,
-            debit: p.remaining,
-            credit: 0,
-            source: 'purchase',
-            wallet: null
+            debit: p.remaining, credit: 0, source: 'purchase', wallet: null
           });
         });
       }
@@ -816,15 +794,15 @@
       let running = 0;
       const rows = txs.map(x => {
         running += (x.debit - x.credit);
-        const wBadge = x.wallet ? ` <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100">${x.wallet === 'cash' ? 'كاش' : 'فودافون'}</span>` : '';
+        const wBadge = x.wallet ? ` <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100">${x.wallet === 'cash' ? 'كاش' : 'فودافون'}</span>` : '';
         const delBtn = x.source === 'manual'
           ? `<button onclick="deletePartyTx('${x.id}')" class="no-print text-rose-500 hover:text-rose-700"><i class="fa-solid fa-trash"></i></button>`
-          : `<span class="text-[10px] text-slate-400">فاتورة</span>`;
+          : `<span class="text-[10px] text-zinc-400">فاتورة</span>`;
         return `
-          <tr class="hover:bg-slate-50">
-            <td class="p-2 border text-slate-600">${x.date}</td>
+          <tr class="hover:bg-zinc-50">
+            <td class="p-2 border text-zinc-600">${x.date}</td>
             <td class="p-2 border">${x.desc}${wBadge}</td>
-            <td class="p-2 border text-sky-700 font-bold">${x.debit ? fmt(x.debit) : '-'}</td>
+            <td class="p-2 border text-zinc-900 font-bold">${x.debit ? fmt(x.debit) : '-'}</td>
             <td class="p-2 border text-emerald-700 font-bold">${x.credit ? fmt(x.credit) : '-'}</td>
             <td class="p-2 border font-extrabold">${fmt(running)}</td>
             <td class="no-print p-2 border text-center">${delBtn}</td>
@@ -834,37 +812,37 @@
       openModal(`كشف حساب ${isCust ? 'العميل' : 'المورد'}: ${party.name}`, `
         <div class="space-y-4 text-sm">
           <div class="grid grid-cols-3 gap-3 text-center">
-            <div class="bg-sky-50 border border-sky-100 p-3 rounded-xl">
-              <p class="text-xs text-sky-700">${isCust ? 'إجمالي المديونيات' : 'إجمالي المشتريات'}</p>
-              <p class="font-extrabold text-sky-900">${fmt(totalDebit)} ج.م</p>
+            <div class="bg-zinc-100 border p-3 rounded-xl">
+              <p class="text-xs text-zinc-600">${isCust ? 'إجمالي المديونيات' : 'إجمالي المشتريات'}</p>
+              <p class="font-extrabold text-zinc-900">${fmt(totalDebit)} ج.م</p>
             </div>
-            <div class="bg-emerald-50 border border-emerald-100 p-3 rounded-xl">
+            <div class="bg-emerald-50 border border-emerald-200 p-3 rounded-xl">
               <p class="text-xs text-emerald-700">${isCust ? 'إجمالي المحصل' : 'إجمالي المسدد'}</p>
               <p class="font-extrabold text-emerald-900">${fmt(totalCredit)} ج.م</p>
             </div>
-            <div class="bg-rose-50 border border-rose-100 p-3 rounded-xl">
-              <p class="text-xs text-rose-700">الرصيد الحالي المسجل</p>
-              <p class="font-extrabold text-rose-900">${fmt(party.balance)} ج.م</p>
+            <div class="bg-zinc-950 text-amber-400 border border-amber-500/40 p-3 rounded-xl">
+              <p class="text-xs text-zinc-300">الرصيد الحالي</p>
+              <p class="font-extrabold">${fmt(party.balance)} ج.م</p>
             </div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-right text-xs border-collapse">
               <thead>
-                <tr class="bg-slate-100 text-slate-700">
-                  <th class="p-2 border">التاريخ</th>
-                  <th class="p-2 border">البيان</th>
-                  <th class="p-2 border">${isCust ? 'عليه (مدين)' : 'له (مشتريات)'}</th>
-                  <th class="p-2 border">${isCust ? 'مدفوع (دائن)' : 'مسدد'}</th>
-                  <th class="p-2 border">صافي الحركة</th>
-                  <th class="no-print p-2 border text-center">حذف</th>
+                <tr class="bg-zinc-950 text-amber-400">
+                  <th class="p-2 border border-zinc-800">التاريخ</th>
+                  <th class="p-2 border border-zinc-800">البيان</th>
+                  <th class="p-2 border border-zinc-800">${isCust ? 'عليه (مدين)' : 'له (مشتريات)'}</th>
+                  <th class="p-2 border border-zinc-800">${isCust ? 'مدفوع (دائن)' : 'مسدد'}</th>
+                  <th class="p-2 border border-zinc-800">صافي الحركة</th>
+                  <th class="no-print p-2 border border-zinc-800 text-center">حذف</th>
                 </tr>
               </thead>
-              <tbody>${rows || '<tr><td colspan="6" class="p-6 text-center text-slate-400">لا توجد حركات مسجلة لهذا الحساب بعد</td></tr>'}</tbody>
+              <tbody>${rows || '<tr><td colspan="6" class="p-6 text-center text-zinc-400">لا توجد حركات مسجلة لهذا الحساب بعد</td></tr>'}</tbody>
             </table>
           </div>
           <div class="no-print flex justify-end gap-2 pt-2">
-            <button onclick="openPartyTxModal('${type}','${partyId}','payment')" class="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold">+ ${isCust ? 'تحصيل دفعة' : 'سداد دفعة'}</button>
-            <button onclick="window.print()" class="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة كشف الحساب</button>
+            <button onclick="openPartyTxModal('${type}','${partyId}','payment')" class="px-4 py-2 btn-gold rounded-xl text-xs font-bold">+ ${isCust ? 'تحصيل دفعة' : 'سداد دفعة'}</button>
+            <button onclick="window.print()" class="px-4 py-2 bg-zinc-950 text-amber-400 rounded-xl text-xs font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة كشف الحساب</button>
           </div>
         </div>
       `, 'max-w-3xl');
@@ -876,19 +854,19 @@
       const list = db[type].filter(i => i.name.toLowerCase().includes(q));
       const tbody = document.getElementById(`${type}-tbody`);
       if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-slate-400">لا توجد أصناف مسجلة حالياً</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-zinc-400">لا توجد أصناف مسجلة حالياً</td></tr>`;
         return;
       }
       tbody.innerHTML = list.map((i, idx) => `
-        <tr class="hover:bg-slate-50">
-          <td class="p-3 text-slate-500">${idx + 1}</td>
-          <td class="p-3 font-bold text-slate-800">${i.name}</td>
-          <td class="p-3 text-slate-600">${i.unit || 'قطعة'}</td>
-          <td class="p-3 font-bold text-indigo-700">${fmt(i.qty)}</td>
-          <td class="p-3 text-slate-700">${fmt(i.price)} ج.م</td>
-          <td class="p-3 font-bold text-emerald-700">${fmt(Number(i.qty) * Number(i.price))} ج.م</td>
+        <tr class="hover:bg-amber-50/40">
+          <td class="p-3 text-zinc-500">${idx + 1}</td>
+          <td class="p-3 font-bold text-zinc-900">${i.name}</td>
+          <td class="p-3 text-zinc-600">${i.unit || 'قطعة'}</td>
+          <td class="p-3 font-bold text-zinc-900">${fmt(i.qty)}</td>
+          <td class="p-3 text-zinc-700">${fmt(i.price)} ج.م</td>
+          <td class="p-3 font-bold text-amber-700">${fmt(Number(i.qty) * Number(i.price))} ج.م</td>
           <td class="p-3 text-center space-x-1 space-x-reverse">
-            <button onclick="openStockModal('${type}','${i.id}')" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
+            <button onclick="openStockModal('${type}','${i.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
             <button onclick="deleteStock('${type}','${i.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
           </td>
         </tr>
@@ -903,26 +881,26 @@
       openModal(id ? (isInv ? 'تعديل منتج' : 'تعديل خامة') : (isInv ? 'إضافة منتج للمخزن' : 'إضافة خامة جديدة'), `
         <form onsubmit="saveStock(event, '${type}', '${id || ''}')" class="space-y-4">
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">الاسم *</label>
-            <input name="name" required value="${item.name}" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            <label class="block text-xs font-bold text-zinc-600 mb-1">الاسم *</label>
+            <input name="name" required value="${item.name}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 outline-none" />
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">الوحدة</label>
-              <input name="unit" value="${item.unit || ''}" placeholder="قطعة / كجم / متر" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
+              <label class="block text-xs font-bold text-zinc-600 mb-1">الوحدة</label>
+              <input name="unit" value="${item.unit || ''}" placeholder="قطعة / كجم / متر" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">الكمية / الوزن *</label>
-              <input type="number" step="1" name="qty" required value="${item.qty}" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
+              <label class="block text-xs font-bold text-zinc-600 mb-1">الكمية / الوزن *</label>
+              <input type="number" step="1" name="qty" required value="${item.qty}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" />
             </div>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">سعر الوحدة (ج.م) *</label>
-            <input type="number" step="0.01" name="price" required value="${item.price}" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
+            <label class="block text-xs font-bold text-zinc-600 mb-1">سعر الوحدة (ج.م) *</label>
+            <input type="number" step="0.01" name="price" required value="${item.price}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" />
           </div>
           <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">إلغاء</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">حفظ</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-zinc-700 text-sm font-semibold">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ</button>
           </div>
         </form>
       `);
@@ -960,8 +938,8 @@
       currentTreasuryFilter = f;
       document.querySelectorAll('.tfilter-btn').forEach(btn => {
         btn.className = btn.id === `tfilter-${f}`
-          ? 'tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white'
-          : 'tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200';
+          ? 'tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold btn-gold'
+          : 'tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700 hover:bg-zinc-200';
       });
       renderTreasury();
     }
@@ -969,24 +947,24 @@
     function renderTreasury() {
       const t = getTreasuryTotals();
       document.getElementById('treasury-cards').innerHTML = `
-        <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-200">
+        <div class="black-gold-card rounded-2xl p-5 shadow-md text-white">
           <div class="flex items-center justify-between mb-3">
-            <h4 class="font-bold text-emerald-800"><i class="fa-solid fa-money-bill-wave ml-1"></i> الخزينة النقدية (كاش)</h4>
-            <span class="text-xs bg-emerald-100 text-emerald-700 font-bold px-2.5 py-1 rounded-full">الرصيد: ${fmt(t.cashNet)} ج.م</span>
+            <h4 class="font-bold text-amber-400"><i class="fa-solid fa-money-bill-wave ml-1"></i> الخزينة النقدية (كاش)</h4>
+            <span class="text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold px-2.5 py-1 rounded-full">الرصيد: ${fmt(t.cashNet)} ج.م</span>
           </div>
           <div class="grid grid-cols-2 gap-3 text-xs">
-            <div class="bg-emerald-50 p-3 rounded-xl"><p class="text-emerald-600">إجمالي الوارد</p><p class="font-bold text-emerald-900 text-sm mt-0.5">${fmt(t.cashIn)} ج.م</p></div>
-            <div class="bg-rose-50 p-3 rounded-xl"><p class="text-rose-600">إجمالي المنصرف</p><p class="font-bold text-rose-900 text-sm mt-0.5">${fmt(t.cashOut)} ج.م</p></div>
+            <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800"><p class="text-emerald-400">إجمالي الوارد</p><p class="font-bold text-sm mt-0.5">${fmt(t.cashIn)} ج.م</p></div>
+            <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800"><p class="text-rose-400">إجمالي المنصرف</p><p class="font-bold text-sm mt-0.5">${fmt(t.cashOut)} ج.م</p></div>
           </div>
         </div>
-        <div class="bg-white rounded-2xl p-5 shadow-sm border border-rose-200">
+        <div class="black-gold-card rounded-2xl p-5 shadow-md text-white">
           <div class="flex items-center justify-between mb-3">
-            <h4 class="font-bold text-rose-800"><i class="fa-solid fa-mobile-screen-button ml-1"></i> محفظة فودافون كاش</h4>
-            <span class="text-xs bg-rose-100 text-rose-700 font-bold px-2.5 py-1 rounded-full">الرصيد: ${fmt(t.vfNet)} ج.م</span>
+            <h4 class="font-bold text-amber-400"><i class="fa-solid fa-mobile-screen-button ml-1"></i> محفظة فودافون كاش</h4>
+            <span class="text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold px-2.5 py-1 rounded-full">الرصيد: ${fmt(t.vfNet)} ج.م</span>
           </div>
           <div class="grid grid-cols-2 gap-3 text-xs">
-            <div class="bg-emerald-50 p-3 rounded-xl"><p class="text-emerald-600">إجمالي الوارد</p><p class="font-bold text-emerald-900 text-sm mt-0.5">${fmt(t.vfIn)} ج.م</p></div>
-            <div class="bg-rose-50 p-3 rounded-xl"><p class="text-rose-600">إجمالي المنصرف</p><p class="font-bold text-rose-900 text-sm mt-0.5">${fmt(t.vfOut)} ج.م</p></div>
+            <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800"><p class="text-emerald-400">إجمالي الوارد</p><p class="font-bold text-sm mt-0.5">${fmt(t.vfIn)} ج.م</p></div>
+            <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800"><p class="text-rose-400">إجمالي المنصرف</p><p class="font-bold text-sm mt-0.5">${fmt(t.vfOut)} ج.م</p></div>
           </div>
         </div>
       `;
@@ -994,22 +972,22 @@
       const list = [...db.treasury].reverse().filter(x => currentTreasuryFilter === 'all' || x.wallet === currentTreasuryFilter);
       const tbody = document.getElementById('treasury-tbody');
       if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-400">لا توجد حركات مسجلة في الخزينة حالياً</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-zinc-400">لا توجد حركات مسجلة في الخزينة حالياً</td></tr>`;
         return;
       }
       tbody.innerHTML = list.map(x => `
-        <tr class="hover:bg-slate-50">
-          <td class="p-3 text-slate-600">${x.date}</td>
+        <tr class="hover:bg-amber-50/40">
+          <td class="p-3 text-zinc-600">${x.date}</td>
           <td class="p-3">
-            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${x.wallet === 'cash' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${x.wallet === 'cash' ? 'bg-zinc-900 text-amber-400' : 'bg-rose-100 text-rose-700'}">
               ${x.wallet === 'cash' ? 'نقدياً (كاش)' : 'فودافون كاش'}
             </span>
           </td>
           <td class="p-3 font-bold ${x.type === 'in' ? 'text-emerald-600' : 'text-rose-600'}">${x.type === 'in' ? 'وارد (+)' : 'منصرف (-)'}</td>
-          <td class="p-3 font-extrabold text-slate-800">${fmt(x.amount)} ج.م</td>
-          <td class="p-3 text-slate-600">${x.note || '-'}</td>
+          <td class="p-3 font-extrabold text-zinc-900">${fmt(x.amount)} ج.م</td>
+          <td class="p-3 text-zinc-600">${x.note || '-'}</td>
           <td class="p-3 text-center space-x-1 space-x-reverse">
-            <button onclick="openTreasuryModal('${x.id}')" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
+            <button onclick="openTreasuryModal('${x.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
             <button onclick="deleteTreasury('${x.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
           </td>
         </tr>
@@ -1022,12 +1000,12 @@
         <form onsubmit="saveTreasury(event, '${id || ''}')" class="space-y-4">
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">التاريخ *</label>
-              <input type="date" name="date" required value="${item.date}" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
+              <label class="block text-xs font-bold text-zinc-600 mb-1">التاريخ *</label>
+              <input type="date" name="date" required value="${item.date}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">القسم (الخزينة) *</label>
-              <select name="wallet" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none">
+              <label class="block text-xs font-bold text-zinc-600 mb-1">القسم (الخزينة) *</label>
+              <select name="wallet" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none">
                 <option value="cash" ${item.wallet === 'cash' ? 'selected' : ''}>نقدياً (كاش)</option>
                 <option value="vodafone" ${item.wallet === 'vodafone' ? 'selected' : ''}>محفظة فودافون كاش</option>
               </select>
@@ -1035,24 +1013,24 @@
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">نوع الحركة *</label>
-              <select name="type" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none">
+              <label class="block text-xs font-bold text-zinc-600 mb-1">نوع الحركة *</label>
+              <select name="type" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none">
                 <option value="in" ${item.type === 'in' ? 'selected' : ''}>وارد (إيداع / قبض)</option>
                 <option value="out" ${item.type === 'out' ? 'selected' : ''}>منصرف (سحب / دفع)</option>
               </select>
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">المبلغ (ج.م) *</label>
-              <input type="number" step="0.01" name="amount" required value="${item.amount}" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
+              <label class="block text-xs font-bold text-zinc-600 mb-1">المبلغ (ج.م) *</label>
+              <input type="number" step="0.01" name="amount" required value="${item.amount}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" />
             </div>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">البيان / الوصف *</label>
-            <input name="note" required value="${item.note || ''}" placeholder="مثال: مصروفات كهرباء / إيداع رأس مال" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
+            <label class="block text-xs font-bold text-zinc-600 mb-1">البيان / الوصف *</label>
+            <input name="note" required value="${item.note || ''}" placeholder="مثال: مصروفات كهرباء / إيداع رأس مال" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" />
           </div>
           <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">إلغاء</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">حفظ</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-zinc-700 text-sm font-semibold">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ</button>
           </div>
         </form>
       `);
@@ -1061,20 +1039,11 @@
     function saveTreasury(e, id) {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const record = {
-        id: id || uid(),
-        date: fd.get('date'),
-        wallet: fd.get('wallet'),
-        type: fd.get('type'),
-        amount: Number(fd.get('amount')) || 0,
-        note: fd.get('note').trim()
-      };
+      const record = { id: id || uid(), date: fd.get('date'), wallet: fd.get('wallet'), type: fd.get('type'), amount: Number(fd.get('amount')) || 0, note: fd.get('note').trim() };
       if (id) {
         const idx = db.treasury.findIndex(x => x.id === id);
         if (idx > -1) db.treasury[idx] = { ...db.treasury[idx], ...record };
-      } else {
-        db.treasury.push(record);
-      }
+      } else { db.treasury.push(record); }
       saveDB();
       closeModal();
     }
@@ -1088,23 +1057,22 @@
 
     // 7. SALES INVOICES CRUD
     let tempInvoiceItems = [];
-
     function renderInvoices() {
       const tbody = document.getElementById('invoices-tbody');
       if (db.invoices.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-slate-400">لا توجد فواتير مبيعات مسجلة حتى الآن</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-zinc-400">لا توجد فواتير مبيعات مسجلة حتى الآن</td></tr>`;
         return;
       }
       tbody.innerHTML = [...db.invoices].reverse().map(inv => `
-        <tr class="hover:bg-slate-50">
-          <td class="p-3 font-bold text-indigo-700">#${inv.number}</td>
-          <td class="p-3 text-slate-600">${inv.date}</td>
-          <td class="p-3 font-bold text-slate-800">${inv.customerName}</td>
+        <tr class="hover:bg-amber-50/40">
+          <td class="p-3 font-bold text-zinc-900">#${inv.number}</td>
+          <td class="p-3 text-zinc-600">${inv.date}</td>
+          <td class="p-3 font-bold text-zinc-900">${inv.customerName}</td>
           <td class="p-3 font-bold">${fmt(inv.total)} ج.م</td>
           <td class="p-3 text-emerald-700 font-bold">${fmt(inv.paid)} ج.م</td>
           <td class="p-3 text-rose-600 font-bold">${fmt(inv.remaining)} ج.م</td>
           <td class="p-3 text-center space-x-1 space-x-reverse">
-            <button onclick="viewInvoice('${inv.id}')" class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-600 hover:bg-sky-100 text-xs font-bold"><i class="fa-solid fa-print"></i></button>
+            <button onclick="viewInvoice('${inv.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-400 hover:bg-zinc-800 text-xs font-bold"><i class="fa-solid fa-print"></i></button>
             <button onclick="deleteInvoice('${inv.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
           </td>
         </tr>
@@ -1113,63 +1081,46 @@
 
     function openInvoiceModal() {
       if (db.customers.length === 0 || db.inventory.length === 0) {
-        alert('برجاء إضافة عميل واحد على الأقل ومنتج واحد في المخزن أولاً قبل إنشاء فاتورة.');
-        return;
+        alert('برجاء إضافة عميل واحد على الأقل ومنتج واحد في المخزن أولاً قبل إنشاء فاتورة.'); return;
       }
       tempInvoiceItems = [];
       openModal('إنشاء فاتورة مبيعات جديدة', `
         <form onsubmit="saveInvoice(event)" class="space-y-4">
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">العميل *</label>
-              <select id="inv-customer" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none">
+              <label class="block text-xs font-bold text-zinc-600 mb-1">العميل *</label>
+              <select id="inv-customer" required class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none">
                 ${db.customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
               </select>
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">تاريخ الفاتورة *</label>
-              <input type="date" id="inv-date" value="${todayISO()}" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
+              <label class="block text-xs font-bold text-zinc-600 mb-1">تاريخ الفاتورة *</label>
+              <input type="date" id="inv-date" value="${todayISO()}" required class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" />
             </div>
           </div>
-
-          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
-            <p class="text-xs font-bold text-slate-700">إضافة صنف من المخزن:</p>
+          <div class="bg-zinc-50 p-3 rounded-xl border gold-border space-y-2">
+            <p class="text-xs font-bold text-zinc-800">إضافة صنف من المخزن:</p>
             <div class="grid grid-cols-12 gap-2">
-              <select id="inv-prod" class="col-span-6 px-2 py-1.5 border border-slate-300 rounded-lg text-xs outline-none">
+              <select id="inv-prod" class="col-span-6 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none">
                 ${db.inventory.map(p => `<option value="${p.id}">${p.name} (متاح: ${p.qty} | ${fmt(p.price)} ج.م)</option>`).join('')}
               </select>
-              <input type="number" id="inv-qty" min="1" step="1" value="1" placeholder="الكمية" class="col-span-3 px-2 py-1.5 border border-slate-300 rounded-lg text-xs outline-none" />
-              <button type="button" onclick="addInvItem()" class="col-span-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold">إضافة</button>
+              <input type="number" id="inv-qty" min="1" step="1" value="1" placeholder="الكمية" class="col-span-3 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none" />
+              <button type="button" onclick="addInvItem()" class="col-span-3 btn-gold rounded-lg text-xs font-bold">إضافة</button>
             </div>
             <div id="inv-items-list" class="text-xs mt-2"></div>
           </div>
-
           <div class="grid grid-cols-3 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">خصم (ج.م)</label>
-              <input type="number" step="0.01" id="inv-discount" value="0" oninput="calcInvTotals()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">المدفوع الآن (ج.م)</label>
-              <input type="number" step="0.01" id="inv-paid" value="0" oninput="calcInvTotals()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">طريقة الدفع</label>
-              <select id="inv-wallet" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none">
-                <option value="cash">نقدياً (كاش)</option>
-                <option value="vodafone">فودافون كاش</option>
-              </select>
-            </div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">خصم (ج.م)</label><input type="number" step="0.01" id="inv-discount" value="0" oninput="calcInvTotals()" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">المدفوع الآن (ج.م)</label><input type="number" step="0.01" id="inv-paid" value="0" oninput="calcInvTotals()" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">طريقة الدفع</label><select id="inv-wallet" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none"><option value="cash">نقدياً (كاش)</option><option value="vodafone">فودافون كاش</option></select></div>
           </div>
-
-          <div class="bg-indigo-50 p-3 rounded-xl flex justify-between items-center text-sm font-bold text-indigo-900">
+          <div class="bg-zinc-950 text-amber-400 p-3 rounded-xl flex justify-between items-center text-sm font-bold border border-amber-500/40">
             <span>الصافي: <span id="inv-total-txt">0.00</span> ج.م</span>
-            <span class="text-rose-700">المتبقي (آجل): <span id="inv-rem-txt">0.00</span> ج.م</span>
+            <span class="text-rose-400">المتبقي (آجل): <span id="inv-rem-txt">0.00</span> ج.م</span>
           </div>
-
           <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">إلغاء</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">حفظ وترحيل الفاتورة</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-zinc-700 text-sm font-semibold">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ وترحيل الفاتورة</button>
           </div>
         </form>
       `, 'max-w-2xl');
@@ -1180,38 +1131,21 @@
       const qty = Number(document.getElementById('inv-qty').value) || 0;
       const prod = db.inventory.find(p => p.id === prodId);
       if (!prod || qty <= 0) return;
-      if (qty > Number(prod.qty)) {
-        alert(`الكمية المطلوبة غير متوفرة! المتاح حالياً: ${prod.qty}`);
-        return;
-      }
+      if (qty > Number(prod.qty)) { alert(`الكمية المطلوبة غير متوفرة! المتاح حالياً: ${prod.qty}`); return; }
       tempInvoiceItems.push({ prodId: prod.id, name: prod.name, qty, price: Number(prod.price), total: qty * Number(prod.price) });
       renderInvItems();
     }
-
-    function removeInvItem(idx) {
-      tempInvoiceItems.splice(idx, 1);
-      renderInvItems();
-    }
-
+    function removeInvItem(idx) { tempInvoiceItems.splice(idx, 1); renderInvItems(); }
     function renderInvItems() {
       const el = document.getElementById('inv-items-list');
-      if (tempInvoiceItems.length === 0) { el.innerHTML = '<p class="text-slate-400">لم يتم إضافة أصناف بعد</p>'; }
-      else {
-        el.innerHTML = tempInvoiceItems.map((it, i) => `
-          <div class="flex justify-between items-center bg-white p-2 rounded-lg border border-slate-200 mb-1">
-            <span><b>${it.name}</b> — ${it.qty} × ${fmt(it.price)} = <b>${fmt(it.total)} ج.م</b></span>
-            <button type="button" onclick="removeInvItem(${i})" class="text-rose-500 hover:text-rose-700"><i class="fa-solid fa-trash"></i></button>
-          </div>`).join('');
-      }
+      el.innerHTML = tempInvoiceItems.length === 0 ? '<p class="text-zinc-400">لم يتم إضافة أصناف بعد</p>' :
+        tempInvoiceItems.map((it, i) => `<div class="flex justify-between items-center bg-white p-2 rounded-lg border border-zinc-200 mb-1"><span><b>${it.name}</b> — ${it.qty} × ${fmt(it.price)} = <b>${fmt(it.total)} ج.م</b></span><button type="button" onclick="removeInvItem(${i})" class="text-rose-500 hover:text-rose-700"><i class="fa-solid fa-trash"></i></button></div>`).join('');
       calcInvTotals();
     }
-
     function calcInvTotals() {
       const sub = tempInvoiceItems.reduce((s, it) => s + it.total, 0);
-      const disc = Number(document.getElementById('inv-discount')?.value) || 0;
-      const total = Math.max(0, sub - disc);
-      const paid = Number(document.getElementById('inv-paid')?.value) || 0;
-      const rem = Math.max(0, total - paid);
+      const total = Math.max(0, sub - (Number(document.getElementById('inv-discount')?.value) || 0));
+      const rem = Math.max(0, total - (Number(document.getElementById('inv-paid')?.value) || 0));
       document.getElementById('inv-total-txt').textContent = fmt(total);
       document.getElementById('inv-rem-txt').textContent = fmt(rem);
     }
@@ -1231,44 +1165,12 @@
       const invId = uid();
       const invNum = 1001 + db.invoices.length;
 
-      tempInvoiceItems.forEach(it => {
-        const prod = db.inventory.find(p => p.id === it.prodId);
-        if (prod) prod.qty = Math.max(0, Number(prod.qty) - it.qty);
-      });
-
-      if (cust && remaining > 0) {
-        cust.balance = (Number(cust.balance) || 0) + remaining;
-      }
-
+      tempInvoiceItems.forEach(it => { const prod = db.inventory.find(p => p.id === it.prodId); if (prod) prod.qty = Math.max(0, Number(prod.qty) - it.qty); });
+      if (cust && remaining > 0) cust.balance = (Number(cust.balance) || 0) + remaining;
       let treasuryId = null;
-      if (paid > 0) {
-        treasuryId = uid();
-        db.treasury.push({
-          id: treasuryId,
-          date,
-          wallet,
-          type: 'in',
-          amount: paid,
-          note: `تحصيل فاتورة مبيعات #${invNum} - ${cust ? cust.name : ''}`
-        });
-      }
+      if (paid > 0) { treasuryId = uid(); db.treasury.push({ id: treasuryId, date, wallet, type: 'in', amount: paid, note: `تحصيل فاتورة مبيعات #${invNum} - ${cust ? cust.name : ''}` }); }
 
-      db.invoices.push({
-        id: invId,
-        number: invNum,
-        date,
-        customerId: custId,
-        customerName: cust ? cust.name : '',
-        items: [...tempInvoiceItems],
-        subtotal,
-        discount,
-        total,
-        paid,
-        remaining,
-        wallet,
-        treasuryId
-      });
-
+      db.invoices.push({ id: invId, number: invNum, date, customerId: custId, customerName: cust ? cust.name : '', items: [...tempInvoiceItems], subtotal, discount, total, paid, remaining, wallet, treasuryId });
       saveDB();
       closeModal();
     }
@@ -1278,18 +1180,10 @@
       if (!confirm('سيتم حذف الفاتورة وإرجاع الكميات للمخزن وعكس رصيد العميل وحركة الخزينة. هل أنت متأكد؟')) return;
       const inv = db.invoices.find(x => x.id === id);
       if (!inv) return;
-
-      inv.items.forEach(it => {
-        const prod = db.inventory.find(p => p.id === it.prodId);
-        if (prod) prod.qty = Number(prod.qty) + it.qty;
-      });
+      inv.items.forEach(it => { const prod = db.inventory.find(p => p.id === it.prodId); if (prod) prod.qty = Number(prod.qty) + it.qty; });
       const cust = db.customers.find(c => c.id === inv.customerId);
-      if (cust && inv.remaining > 0) {
-        cust.balance = Math.max(0, Number(cust.balance) - inv.remaining);
-      }
-      if (inv.treasuryId) {
-        db.treasury = db.treasury.filter(t => t.id !== inv.treasuryId);
-      }
+      if (cust && inv.remaining > 0) cust.balance = Math.max(0, Number(cust.balance) - inv.remaining);
+      if (inv.treasuryId) db.treasury = db.treasury.filter(t => t.id !== inv.treasuryId);
       db.invoices = db.invoices.filter(x => x.id !== id);
       saveDB();
     }
@@ -1299,49 +1193,44 @@
       if (!inv) return;
       openModal(`معاينة فاتورة مبيعات #${inv.number}`, `
         <div class="space-y-4 text-sm">
-          <div class="flex justify-between border-b pb-3">
-            <div><p><b>العميل:</b> ${inv.customerName}</p><p><b>التاريخ:</b> ${inv.date}</p></div>
-            <div class="text-left"><p class="font-bold text-indigo-700">فاتورة #${inv.number}</p></div>
+          <div class="flex items-center justify-between border-b border-zinc-200 pb-3">
+            <div><p class="font-extrabold text-zinc-900">شركة الماجيك لصناعة البلاستيك</p><p><b>العميل:</b> ${inv.customerName}</p><p><b>التاريخ:</b> ${inv.date}</p></div>
+            <div class="text-left"><img src="logo.png" alt="AL-MAGIC" class="h-12 object-contain bg-black rounded-lg p-1" onerror="this.style.display='none'" /><p class="font-bold text-amber-700 mt-1">فاتورة #${inv.number}</p></div>
           </div>
           <table class="w-full text-right text-xs border-collapse">
-            <thead><tr class="bg-slate-100"><th class="p-2 border">الصنف</th><th class="p-2 border">الكمية</th><th class="p-2 border">السعر</th><th class="p-2 border">الإجمالي</th></tr></thead>
-            <tbody>
-              ${inv.items.map(it => `<tr><td class="p-2 border">${it.name}</td><td class="p-2 border">${it.qty}</td><td class="p-2 border">${fmt(it.price)}</td><td class="p-2 border font-bold">${fmt(it.total)}</td></tr>`).join('')}
-            </tbody>
+            <thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">الصنف</th><th class="p-2 border border-zinc-800">الكمية</th><th class="p-2 border border-zinc-800">السعر</th><th class="p-2 border border-zinc-800">الإجمالي</th></tr></thead>
+            <tbody>${inv.items.map(it => `<tr><td class="p-2 border">${it.name}</td><td class="p-2 border">${it.qty}</td><td class="p-2 border">${fmt(it.price)}</td><td class="p-2 border font-bold">${fmt(it.total)}</td></tr>`).join('')}</tbody>
           </table>
-          <div class="bg-slate-50 p-3 rounded-xl space-y-1 text-xs">
+          <div class="bg-zinc-50 p-3 rounded-xl space-y-1 text-xs border gold-border">
             <p>الإجمالي الفرعي: <b>${fmt(inv.subtotal)} ج.م</b></p>
             <p>الخصم: <b>${fmt(inv.discount)} ج.م</b></p>
-            <p class="text-sm text-indigo-800">الصافي: <b>${fmt(inv.total)} ج.م</b></p>
+            <p class="text-sm text-zinc-900">الصافي: <b>${fmt(inv.total)} ج.م</b></p>
             <p class="text-emerald-700">المدفوع: <b>${fmt(inv.paid)} ج.م</b> (${inv.wallet === 'cash' ? 'كاش' : 'فودافون كاش'})</p>
             <p class="text-rose-600">المتبقي (آجل): <b>${fmt(inv.remaining)} ج.م</b></p>
           </div>
-          <div class="no-print flex justify-end gap-2">
-            <button onclick="window.print()" class="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة</button>
-          </div>
+          <div class="no-print flex justify-end gap-2"><button onclick="window.print()" class="px-4 py-2 bg-zinc-950 text-amber-400 rounded-xl text-xs font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة</button></div>
         </div>
       `);
     }
 
     // 8. PURCHASE INVOICES CRUD
     let tempPurchaseItems = [];
-
     function renderPurchases() {
       const tbody = document.getElementById('purchases-tbody');
       if (db.purchases.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-slate-400">لا توجد فواتير مشتريات مسجلة حتى الآن</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-zinc-400">لا توجد فواتير مشتريات مسجلة حتى الآن</td></tr>`;
         return;
       }
       tbody.innerHTML = [...db.purchases].reverse().map(p => `
-        <tr class="hover:bg-slate-50">
-          <td class="p-3 font-bold text-amber-700">#${p.number}</td>
-          <td class="p-3 text-slate-600">${p.date}</td>
-          <td class="p-3 font-bold text-slate-800">${p.supplierName}</td>
+        <tr class="hover:bg-amber-50/40">
+          <td class="p-3 font-bold text-zinc-900">#${p.number}</td>
+          <td class="p-3 text-zinc-600">${p.date}</td>
+          <td class="p-3 font-bold text-zinc-900">${p.supplierName}</td>
           <td class="p-3 font-bold">${fmt(p.total)} ج.م</td>
           <td class="p-3 text-emerald-700 font-bold">${fmt(p.paid)} ج.م</td>
           <td class="p-3 text-rose-600 font-bold">${fmt(p.remaining)} ج.م</td>
           <td class="p-3 text-center space-x-1 space-x-reverse">
-            <button onclick="viewPurchase('${p.id}')" class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-600 hover:bg-sky-100 text-xs font-bold"><i class="fa-solid fa-print"></i></button>
+            <button onclick="viewPurchase('${p.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-400 hover:bg-zinc-800 text-xs font-bold"><i class="fa-solid fa-print"></i></button>
             <button onclick="deletePurchase('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
           </td>
         </tr>
@@ -1350,64 +1239,37 @@
 
     function openPurchaseModal() {
       if (db.suppliers.length === 0 || db.materials.length === 0) {
-        alert('برجاء إضافة مورد واحد على الأقل وخامة واحدة في قسم الخامات أولاً قبل إنشاء فاتورة مشتريات.');
-        return;
+        alert('برجاء إضافة مورد واحد على الأقل وخامة واحدة في قسم الخامات أولاً قبل إنشاء فاتورة مشتريات.'); return;
       }
       tempPurchaseItems = [];
       openModal('إنشاء فاتورة مشتريات (خامات)', `
         <form onsubmit="savePurchase(event)" class="space-y-4">
           <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">المورد *</label>
-              <select id="pur-supplier" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none">
-                ${db.suppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">تاريخ الفاتورة *</label>
-              <input type="date" id="pur-date" value="${todayISO()}" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
-            </div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">المورد *</label><select id="pur-supplier" required class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none">${db.suppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">تاريخ الفاتورة *</label><input type="date" id="pur-date" value="${todayISO()}" required class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div>
           </div>
-
-          <div class="bg-amber-50/70 p-3 rounded-xl border border-amber-200 space-y-2">
-            <p class="text-xs font-bold text-amber-900">إضافة خامة لفاتورة المشتريات (ستُضاف تلقائياً لرصيد الخامات):</p>
+          <div class="bg-zinc-50 p-3 rounded-xl border gold-border space-y-2">
+            <p class="text-xs font-bold text-zinc-800">إضافة خامة لفاتورة المشتريات (ستُضاف تلقائياً لرصيد الخامات):</p>
             <div class="grid grid-cols-12 gap-2">
-              <select id="pur-mat" onchange="onSelectPurMat()" class="col-span-5 px-2 py-1.5 border border-slate-300 rounded-lg text-xs outline-none bg-white">
-                ${db.materials.map(m => `<option value="${m.id}" data-price="${m.price}">${m.name} (حالياً: ${m.qty})</option>`).join('')}
-              </select>
-              <input type="number" id="pur-qty" min="1" step="1" value="1" placeholder="الكمية" class="col-span-2 px-2 py-1.5 border border-slate-300 rounded-lg text-xs outline-none bg-white" />
-              <input type="number" id="pur-price" min="0" step="0.01" value="${db.materials[0]?.price || 0}" placeholder="السعر" class="col-span-3 px-2 py-1.5 border border-slate-300 rounded-lg text-xs outline-none bg-white" />
-              <button type="button" onclick="addPurItem()" class="col-span-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold">إضافة</button>
+              <select id="pur-mat" onchange="onSelectPurMat()" class="col-span-5 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none bg-white">${db.materials.map(m => `<option value="${m.id}" data-price="${m.price}">${m.name} (حالياً: ${m.qty})</option>`).join('')}</select>
+              <input type="number" id="pur-qty" min="1" step="1" value="1" placeholder="الكمية" class="col-span-2 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none bg-white" />
+              <input type="number" id="pur-price" min="0" step="0.01" value="${db.materials[0]?.price || 0}" placeholder="السعر" class="col-span-3 px-2 py-1.5 border border-zinc-300 rounded-lg text-xs outline-none bg-white" />
+              <button type="button" onclick="addPurItem()" class="col-span-2 btn-gold rounded-lg text-xs font-bold">إضافة</button>
             </div>
             <div id="pur-items-list" class="text-xs mt-2"></div>
           </div>
-
           <div class="grid grid-cols-3 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">خصم (ج.م)</label>
-              <input type="number" step="0.01" id="pur-discount" value="0" oninput="calcPurTotals()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">المدفوع للمورد (ج.م)</label>
-              <input type="number" step="0.01" id="pur-paid" value="0" oninput="calcPurTotals()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">طريقة الدفع</label>
-              <select id="pur-wallet" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none">
-                <option value="cash">نقدياً (كاش)</option>
-                <option value="vodafone">فودافون كاش</option>
-              </select>
-            </div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">خصم (ج.م)</label><input type="number" step="0.01" id="pur-discount" value="0" oninput="calcPurTotals()" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">المدفوع للمورد (ج.م)</label><input type="number" step="0.01" id="pur-paid" value="0" oninput="calcPurTotals()" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">طريقة الدفع</label><select id="pur-wallet" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none"><option value="cash">نقدياً (كاش)</option><option value="vodafone">فودافون كاش</option></select></div>
           </div>
-
-          <div class="bg-amber-50 p-3 rounded-xl flex justify-between items-center text-sm font-bold text-amber-900">
+          <div class="bg-zinc-950 text-amber-400 p-3 rounded-xl flex justify-between items-center text-sm font-bold border border-amber-500/40">
             <span>الصافي: <span id="pur-total-txt">0.00</span> ج.م</span>
-            <span class="text-rose-700">المتبقي للمورد: <span id="pur-rem-txt">0.00</span> ج.م</span>
+            <span class="text-rose-400">المتبقي للمورد: <span id="pur-rem-txt">0.00</span> ج.م</span>
           </div>
-
           <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">إلغاء</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold">حفظ وترحيل المشتريات</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-zinc-700 text-sm font-semibold">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ وترحيل المشتريات</button>
           </div>
         </form>
       `, 'max-w-2xl');
@@ -1415,10 +1277,8 @@
 
     function onSelectPurMat() {
       const sel = document.getElementById('pur-mat');
-      const opt = sel.options[sel.selectedIndex];
-      document.getElementById('pur-price').value = opt?.dataset?.price || 0;
+      document.getElementById('pur-price').value = sel.options[sel.selectedIndex]?.dataset?.price || 0;
     }
-
     function addPurItem() {
       const matId = document.getElementById('pur-mat').value;
       const qty = Number(document.getElementById('pur-qty').value) || 0;
@@ -1428,31 +1288,17 @@
       tempPurchaseItems.push({ matId: mat.id, name: mat.name, qty, price, total: qty * price });
       renderPurItems();
     }
-
-    function removePurItem(idx) {
-      tempPurchaseItems.splice(idx, 1);
-      renderPurItems();
-    }
-
+    function removePurItem(idx) { tempPurchaseItems.splice(idx, 1); renderPurItems(); }
     function renderPurItems() {
       const el = document.getElementById('pur-items-list');
-      if (tempPurchaseItems.length === 0) { el.innerHTML = '<p class="text-slate-400">لم يتم إضافة خامات بعد</p>'; }
-      else {
-        el.innerHTML = tempPurchaseItems.map((it, i) => `
-          <div class="flex justify-between items-center bg-white p-2 rounded-lg border border-amber-200 mb-1">
-            <span><b>${it.name}</b> — ${it.qty} × ${fmt(it.price)} = <b>${fmt(it.total)} ج.م</b></span>
-            <button type="button" onclick="removePurItem(${i})" class="text-rose-500 hover:text-rose-700"><i class="fa-solid fa-trash"></i></button>
-          </div>`).join('');
-      }
+      el.innerHTML = tempPurchaseItems.length === 0 ? '<p class="text-zinc-400">لم يتم إضافة خامات بعد</p>' :
+        tempPurchaseItems.map((it, i) => `<div class="flex justify-between items-center bg-white p-2 rounded-lg border border-zinc-200 mb-1"><span><b>${it.name}</b> — ${it.qty} × ${fmt(it.price)} = <b>${fmt(it.total)} ج.م</b></span><button type="button" onclick="removePurItem(${i})" class="text-rose-500 hover:text-rose-700"><i class="fa-solid fa-trash"></i></button></div>`).join('');
       calcPurTotals();
     }
-
     function calcPurTotals() {
       const sub = tempPurchaseItems.reduce((s, it) => s + it.total, 0);
-      const disc = Number(document.getElementById('pur-discount')?.value) || 0;
-      const total = Math.max(0, sub - disc);
-      const paid = Number(document.getElementById('pur-paid')?.value) || 0;
-      const rem = Math.max(0, total - paid);
+      const total = Math.max(0, sub - (Number(document.getElementById('pur-discount')?.value) || 0));
+      const rem = Math.max(0, total - (Number(document.getElementById('pur-paid')?.value) || 0));
       document.getElementById('pur-total-txt').textContent = fmt(total);
       document.getElementById('pur-rem-txt').textContent = fmt(rem);
     }
@@ -1472,47 +1318,12 @@
       const purId = uid();
       const purNum = 2001 + db.purchases.length;
 
-      tempPurchaseItems.forEach(it => {
-        const mat = db.materials.find(m => m.id === it.matId);
-        if (mat) {
-          mat.qty = (Number(mat.qty) || 0) + it.qty;
-          if (it.price > 0) mat.price = it.price;
-        }
-      });
-
-      if (supp && remaining > 0) {
-        supp.balance = (Number(supp.balance) || 0) + remaining;
-      }
-
+      tempPurchaseItems.forEach(it => { const mat = db.materials.find(m => m.id === it.matId); if (mat) { mat.qty = (Number(mat.qty) || 0) + it.qty; if (it.price > 0) mat.price = it.price; } });
+      if (supp && remaining > 0) supp.balance = (Number(supp.balance) || 0) + remaining;
       let treasuryId = null;
-      if (paid > 0) {
-        treasuryId = uid();
-        db.treasury.push({
-          id: treasuryId,
-          date,
-          wallet,
-          type: 'out',
-          amount: paid,
-          note: `سداد فاتورة مشتريات #${purNum} - ${supp ? supp.name : ''}`
-        });
-      }
+      if (paid > 0) { treasuryId = uid(); db.treasury.push({ id: treasuryId, date, wallet, type: 'out', amount: paid, note: `سداد فاتورة مشتريات #${purNum} - ${supp ? supp.name : ''}` }); }
 
-      db.purchases.push({
-        id: purId,
-        number: purNum,
-        date,
-        supplierId: suppId,
-        supplierName: supp ? supp.name : '',
-        items: [...tempPurchaseItems],
-        subtotal,
-        discount,
-        total,
-        paid,
-        remaining,
-        wallet,
-        treasuryId
-      });
-
+      db.purchases.push({ id: purId, number: purNum, date, supplierId: suppId, supplierName: supp ? supp.name : '', items: [...tempPurchaseItems], subtotal, discount, total, paid, remaining, wallet, treasuryId });
       saveDB();
       closeModal();
     }
@@ -1522,18 +1333,10 @@
       if (!confirm('سيتم حذف فاتورة المشتريات وخصم الكميات من الخامات وعكس رصيد المورد وحركة الخزينة. هل أنت متأكد؟')) return;
       const p = db.purchases.find(x => x.id === id);
       if (!p) return;
-
-      p.items.forEach(it => {
-        const mat = db.materials.find(m => m.id === it.matId);
-        if (mat) mat.qty = Math.max(0, Number(mat.qty) - it.qty);
-      });
+      p.items.forEach(it => { const mat = db.materials.find(m => m.id === it.matId); if (mat) mat.qty = Math.max(0, Number(mat.qty) - it.qty); });
       const supp = db.suppliers.find(s => s.id === p.supplierId);
-      if (supp && p.remaining > 0) {
-        supp.balance = Math.max(0, Number(supp.balance) - p.remaining);
-      }
-      if (p.treasuryId) {
-        db.treasury = db.treasury.filter(t => t.id !== p.treasuryId);
-      }
+      if (supp && p.remaining > 0) supp.balance = Math.max(0, Number(supp.balance) - p.remaining);
+      if (p.treasuryId) db.treasury = db.treasury.filter(t => t.id !== p.treasuryId);
       db.purchases = db.purchases.filter(x => x.id !== id);
       saveDB();
     }
@@ -1543,37 +1346,28 @@
       if (!p) return;
       openModal(`معاينة فاتورة مشتريات #${p.number}`, `
         <div class="space-y-4 text-sm">
-          <div class="flex justify-between border-b pb-3">
-            <div><p><b>المورد:</b> ${p.supplierName}</p><p><b>التاريخ:</b> ${p.date}</p></div>
-            <div class="text-left"><p class="font-bold text-amber-700">فاتورة مشتريات #${p.number}</p></div>
+          <div class="flex items-center justify-between border-b border-zinc-200 pb-3">
+            <div><p class="font-extrabold text-zinc-900">شركة الماجيك لصناعة البلاستيك</p><p><b>المورد:</b> ${p.supplierName}</p><p><b>التاريخ:</b> ${p.date}</p></div>
+            <div class="text-left"><img src="logo.png" alt="AL-MAGIC" class="h-12 object-contain bg-black rounded-lg p-1" onerror="this.style.display='none'" /><p class="font-bold text-amber-700 mt-1">فاتورة مشتريات #${p.number}</p></div>
           </div>
           <table class="w-full text-right text-xs border-collapse">
-            <thead><tr class="bg-slate-100"><th class="p-2 border">الخامة</th><th class="p-2 border">الكمية</th><th class="p-2 border">السعر</th><th class="p-2 border">الإجمالي</th></tr></thead>
-            <tbody>
-              ${p.items.map(it => `<tr><td class="p-2 border">${it.name}</td><td class="p-2 border">${it.qty}</td><td class="p-2 border">${fmt(it.price)}</td><td class="p-2 border font-bold">${fmt(it.total)}</td></tr>`).join('')}
-            </tbody>
+            <thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">الخامة</th><th class="p-2 border border-zinc-800">الكمية</th><th class="p-2 border border-zinc-800">السعر</th><th class="p-2 border border-zinc-800">الإجمالي</th></tr></thead>
+            <tbody>${p.items.map(it => `<tr><td class="p-2 border">${it.name}</td><td class="p-2 border">${it.qty}</td><td class="p-2 border">${fmt(it.price)}</td><td class="p-2 border font-bold">${fmt(it.total)}</td></tr>`).join('')}</tbody>
           </table>
-          <div class="bg-slate-50 p-3 rounded-xl space-y-1 text-xs">
+          <div class="bg-zinc-50 p-3 rounded-xl space-y-1 text-xs border gold-border">
             <p>الإجمالي الفرعي: <b>${fmt(p.subtotal)} ج.م</b></p>
             <p>الخصم: <b>${fmt(p.discount)} ج.م</b></p>
-            <p class="text-sm text-amber-800">الصافي: <b>${fmt(p.total)} ج.م</b></p>
+            <p class="text-sm text-zinc-900">الصافي: <b>${fmt(p.total)} ج.م</b></p>
             <p class="text-emerald-700">المدفوع: <b>${fmt(p.paid)} ج.م</b> (${p.wallet === 'cash' ? 'كاش' : 'فودافون كاش'})</p>
             <p class="text-rose-600">المتبقي للمورد: <b>${fmt(p.remaining)} ج.م</b></p>
           </div>
-          <div class="no-print flex justify-end gap-2">
-            <button onclick="window.print()" class="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة</button>
-          </div>
+          <div class="no-print flex justify-end gap-2"><button onclick="window.print()" class="px-4 py-2 bg-zinc-950 text-amber-400 rounded-xl text-xs font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة</button></div>
         </div>
       `);
     }
 
     // 9. AUDIT & NET PROFIT PAGE
-    function resetAuditDates() {
-      document.getElementById('audit-from').value = '';
-      document.getElementById('audit-to').value = '';
-      renderAudit();
-    }
-
+    function resetAuditDates() { document.getElementById('audit-from').value = ''; document.getElementById('audit-to').value = ''; renderAudit(); }
     function renderAudit() {
       const from = document.getElementById('audit-from')?.value || '';
       const to = document.getElementById('audit-to')?.value || '';
@@ -1593,94 +1387,83 @@
       const periodSales = db.invoices.filter(inv => inRange(inv.date)).reduce((s, inv) => s + (Number(inv.total) || 0), 0);
       const periodPurchases = db.purchases.filter(p => inRange(p.date)).reduce((s, p) => s + (Number(p.total) || 0), 0);
       const periodNetProfit = periodIn - periodOut;
-
-      const periodLabel = (from || to)
-        ? `خلال الفترة ${from ? 'من ' + from : ''} ${to ? 'إلى ' + to : ''}`
-        : 'لكل المدة المسجلة';
+      const periodLabel = (from || to) ? `خلال الفترة ${from ? 'من ' + from : ''} ${to ? 'إلى ' + to : ''}` : 'لكل المدة المسجلة';
 
       document.getElementById('audit-content').innerHTML = `
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div class="bg-gradient-to-br from-indigo-600 to-indigo-800 text-white rounded-2xl p-5 shadow-md">
-            <p class="text-xs text-indigo-200 font-semibold">صافي الربح / التدفق النقدي (${periodLabel})</p>
-            <p class="text-2xl font-extrabold mt-1">${fmt(periodNetProfit)} ج.م</p>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 text-xs bg-white/10 rounded-xl p-3">
-              <div><p class="text-indigo-200">المبيعات</p><p class="font-bold mt-0.5">${fmt(periodSales)}</p></div>
-              <div><p class="text-amber-200">المشتريات</p><p class="font-bold mt-0.5">${fmt(periodPurchases)}</p></div>
-              <div><p class="text-emerald-200">الوارد</p><p class="font-bold mt-0.5">${fmt(periodIn)}</p></div>
-              <div><p class="text-rose-200">المنصرف</p><p class="font-bold mt-0.5">${fmt(periodOut)}</p></div>
+          <div class="black-gold-card text-white rounded-2xl p-5 shadow-md">
+            <p class="text-xs text-amber-300 font-semibold">صافي الربح / التدفق النقدي (${periodLabel})</p>
+            <p class="text-2xl font-extrabold mt-1 gold-text">${fmt(periodNetProfit)} ج.م</p>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 text-xs bg-zinc-900 rounded-xl p-3 border border-amber-500/20">
+              <div><p class="text-zinc-400">المبيعات</p><p class="font-bold mt-0.5 text-amber-300">${fmt(periodSales)}</p></div>
+              <div><p class="text-zinc-400">المشتريات</p><p class="font-bold mt-0.5 text-amber-300">${fmt(periodPurchases)}</p></div>
+              <div><p class="text-emerald-400">الوارد</p><p class="font-bold mt-0.5">${fmt(periodIn)}</p></div>
+              <div><p class="text-rose-400">المنصرف</p><p class="font-bold mt-0.5">${fmt(periodOut)}</p></div>
             </div>
           </div>
 
-          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
-            <p class="text-xs text-slate-500 font-bold">صافي المركز المالي العام (رأس المال التقديري)</p>
-            <p class="text-2xl font-extrabold mt-1 ${netPosition >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${fmt(netPosition)} ج.م</p>
+          <div class="bg-white rounded-2xl p-5 shadow-sm border gold-border">
+            <p class="text-xs text-zinc-500 font-bold">صافي المركز المالي العام (رأس المال التقديري)</p>
+            <p class="text-2xl font-extrabold mt-1 ${netPosition >= 0 ? 'text-zinc-900' : 'text-rose-600'}">${fmt(netPosition)} ج.م</p>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-4 text-xs">
-              <div class="bg-slate-50 p-2 rounded-lg"><span class="text-slate-500">العملاء:</span> <b class="text-indigo-700">${fmt(custTotal)}</b></div>
-              <div class="bg-slate-50 p-2 rounded-lg"><span class="text-slate-500">المخزن:</span> <b class="text-emerald-700">${fmt(invTotal)}</b></div>
-              <div class="bg-slate-50 p-2 rounded-lg"><span class="text-slate-500">الخامات:</span> <b class="text-sky-700">${fmt(matTotal)}</b></div>
-              <div class="bg-slate-50 p-2 rounded-lg"><span class="text-slate-500">الخزينة:</span> <b class="text-emerald-800">${fmt(totalTreasury)}</b></div>
-              <div class="bg-rose-50 p-2 rounded-lg col-span-2"><span class="text-rose-600">يُخصم مستحقات الموردين:</span> <b class="text-rose-700">${fmt(suppTotal)}</b></div>
+              <div class="bg-zinc-50 border p-2 rounded-lg"><span class="text-zinc-500">العملاء:</span> <b class="text-zinc-900">${fmt(custTotal)}</b></div>
+              <div class="bg-zinc-50 border p-2 rounded-lg"><span class="text-zinc-500">المخزن:</span> <b class="text-zinc-900">${fmt(invTotal)}</b></div>
+              <div class="bg-zinc-50 border p-2 rounded-lg"><span class="text-zinc-500">الخامات:</span> <b class="text-zinc-900">${fmt(matTotal)}</b></div>
+              <div class="bg-zinc-50 border p-2 rounded-lg"><span class="text-zinc-500">الخزينة:</span> <b class="text-emerald-700">${fmt(totalTreasury)}</b></div>
+              <div class="bg-rose-50 border border-rose-200 p-2 rounded-lg col-span-2"><span class="text-rose-600">يُخصم مستحقات الموردين:</span> <b class="text-rose-700">${fmt(suppTotal)}</b></div>
             </div>
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border gold-border">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h3 class="font-bold text-slate-800"><i class="fa-solid fa-users text-indigo-600 ml-1"></i> جرد العملاء (${db.customers.length})</h3>
-            <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold">مجموع أرصدة العملاء: ${fmt(custTotal)} ج.م</span>
+            <h3 class="font-bold text-zinc-900"><i class="fa-solid fa-users text-amber-600 ml-1"></i> جرد العملاء (${db.customers.length})</h3>
+            <span class="px-3 py-1 rounded-full bg-zinc-950 text-amber-400 text-xs font-extrabold">مجموع أرصدة العملاء: ${fmt(custTotal)} ج.م</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-sm text-right border-collapse">
-              <thead><tr class="bg-slate-50 text-slate-600"><th class="p-2 border">#</th><th class="p-2 border">اسم العميل</th><th class="p-2 border">الهاتف</th><th class="p-2 border">الرصيد (عليه)</th></tr></thead>
-              <tbody>
-                ${db.customers.map((c, i) => `<tr><td class="p-2 border">${i + 1}</td><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border" dir="ltr">${c.phone || '-'}</td><td class="p-2 border font-bold text-rose-600">${fmt(c.balance)} ج.م</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-slate-400">لا يوجد عملاء مسجلون</td></tr>'}
-              </tbody>
+              <thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">#</th><th class="p-2 border border-zinc-800">اسم العميل</th><th class="p-2 border border-zinc-800">الهاتف</th><th class="p-2 border border-zinc-800">الرصيد (عليه)</th></tr></thead>
+              <tbody>${db.customers.map((c, i) => `<tr><td class="p-2 border">${i + 1}</td><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border" dir="ltr">${c.phone || '-'}</td><td class="p-2 border font-bold text-rose-600">${fmt(c.balance)} ج.م</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-zinc-400">لا يوجد عملاء مسجلون</td></tr>'}</tbody>
             </table>
           </div>
         </div>
 
-        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border gold-border">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h3 class="font-bold text-slate-800"><i class="fa-solid fa-truck-field text-amber-600 ml-1"></i> جرد الموردين (${db.suppliers.length})</h3>
-            <span class="px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-extrabold">مجموع أرصدة الموردين: ${fmt(suppTotal)} ج.م</span>
+            <h3 class="font-bold text-zinc-900"><i class="fa-solid fa-truck-field text-amber-600 ml-1"></i> جرد الموردين (${db.suppliers.length})</h3>
+            <span class="px-3 py-1 rounded-full bg-zinc-950 text-amber-400 text-xs font-extrabold">مجموع أرصدة الموردين: ${fmt(suppTotal)} ج.م</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-sm text-right border-collapse">
-              <thead><tr class="bg-slate-50 text-slate-600"><th class="p-2 border">#</th><th class="p-2 border">اسم المورد</th><th class="p-2 border">الهاتف</th><th class="p-2 border">الرصيد المستحق (له)</th></tr></thead>
-              <tbody>
-                ${db.suppliers.map((s, i) => `<tr><td class="p-2 border">${i + 1}</td><td class="p-2 border font-bold">${s.name}</td><td class="p-2 border" dir="ltr">${s.phone || '-'}</td><td class="p-2 border font-bold text-amber-700">${fmt(s.balance)} ج.م</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-slate-400">لا يوجد موردون مسجلون</td></tr>'}
-              </tbody>
+              <thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">#</th><th class="p-2 border border-zinc-800">اسم المورد</th><th class="p-2 border border-zinc-800">الهاتف</th><th class="p-2 border border-zinc-800">الرصيد المستحق (له)</th></tr></thead>
+              <tbody>${db.suppliers.map((s, i) => `<tr><td class="p-2 border">${i + 1}</td><td class="p-2 border font-bold">${s.name}</td><td class="p-2 border" dir="ltr">${s.phone || '-'}</td><td class="p-2 border font-bold text-amber-700">${fmt(s.balance)} ج.م</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-zinc-400">لا يوجد موردون مسجلون</td></tr>'}</tbody>
             </table>
           </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+          <div class="bg-white rounded-2xl p-5 shadow-sm border gold-border">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h3 class="font-bold text-slate-800"><i class="fa-solid fa-boxes-stacked text-emerald-600 ml-1"></i> جرد المخزن (${db.inventory.length})</h3>
-              <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-extrabold">الإجمالي: ${fmt(invTotal)} ج.م</span>
+              <h3 class="font-bold text-zinc-900"><i class="fa-solid fa-boxes-stacked text-amber-600 ml-1"></i> جرد المخزن (${db.inventory.length})</h3>
+              <span class="px-3 py-1 rounded-full bg-zinc-950 text-amber-400 text-xs font-extrabold">الإجمالي: ${fmt(invTotal)} ج.م</span>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-xs text-right border-collapse">
-                <thead><tr class="bg-slate-50 text-slate-600"><th class="p-2 border">الصنف</th><th class="p-2 border">الكمية</th><th class="p-2 border">السعر</th><th class="p-2 border">القيمة</th></tr></thead>
-                <tbody>
-                  ${db.inventory.map(p => `<tr><td class="p-2 border font-bold">${p.name}</td><td class="p-2 border">${fmt(p.qty)} ${p.unit || ''}</td><td class="p-2 border">${fmt(p.price)}</td><td class="p-2 border font-bold text-emerald-700">${fmt(p.qty * p.price)}</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-slate-400">المخزن فارغ</td></tr>'}
-                </tbody>
+                <thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">الصنف</th><th class="p-2 border border-zinc-800">الكمية</th><th class="p-2 border border-zinc-800">السعر</th><th class="p-2 border border-zinc-800">القيمة</th></tr></thead>
+                <tbody>${db.inventory.map(p => `<tr><td class="p-2 border font-bold">${p.name}</td><td class="p-2 border">${fmt(p.qty)} ${p.unit || ''}</td><td class="p-2 border">${fmt(p.price)}</td><td class="p-2 border font-bold text-amber-700">${fmt(p.qty * p.price)}</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-zinc-400">المخزن فارغ</td></tr>'}</tbody>
               </table>
             </div>
           </div>
 
-          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+          <div class="bg-white rounded-2xl p-5 shadow-sm border gold-border">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h3 class="font-bold text-slate-800"><i class="fa-solid fa-cubes text-sky-600 ml-1"></i> جرد الخامات (${db.materials.length})</h3>
-              <span class="px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-xs font-extrabold">الإجمالي: ${fmt(matTotal)} ج.م</span>
+              <h3 class="font-bold text-zinc-900"><i class="fa-solid fa-cubes text-amber-600 ml-1"></i> جرد الخامات (${db.materials.length})</h3>
+              <span class="px-3 py-1 rounded-full bg-zinc-950 text-amber-400 text-xs font-extrabold">الإجمالي: ${fmt(matTotal)} ج.م</span>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-xs text-right border-collapse">
-                <thead><tr class="bg-slate-50 text-slate-600"><th class="p-2 border">الخامة</th><th class="p-2 border">الكمية</th><th class="p-2 border">السعر</th><th class="p-2 border">القيمة</th></tr></thead>
-                <tbody>
-                  ${db.materials.map(m => `<tr><td class="p-2 border font-bold">${m.name}</td><td class="p-2 border">${fmt(m.qty)} ${m.unit || ''}</td><td class="p-2 border">${fmt(m.price)}</td><td class="p-2 border font-bold text-sky-700">${fmt(m.qty * m.price)}</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-slate-400">لا توجد خامات مسجلة</td></tr>'}
-                </tbody>
+                <thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">الخامة</th><th class="p-2 border border-zinc-800">الكمية</th><th class="p-2 border border-zinc-800">السعر</th><th class="p-2 border border-zinc-800">القيمة</th></tr></thead>
+                <tbody>${db.materials.map(m => `<tr><td class="p-2 border font-bold">${m.name}</td><td class="p-2 border">${fmt(m.qty)} ${m.unit || ''}</td><td class="p-2 border">${fmt(m.price)}</td><td class="p-2 border font-bold text-amber-700">${fmt(m.qty * m.price)}</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-zinc-400">لا توجد خامات مسجلة</td></tr>'}</tbody>
               </table>
             </div>
           </div>
@@ -1693,52 +1476,52 @@
       currentReport = rep;
       document.querySelectorAll('.rep-btn').forEach(btn => {
         btn.className = btn.dataset.rep === rep
-          ? 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white'
-          : 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700';
+          ? 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold btn-gold'
+          : 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700';
       });
       const el = document.getElementById('report-content');
       if (rep === 'customers') {
         const sum = db.customers.reduce((s, c) => s + Number(c.balance), 0);
-        el.innerHTML = `<h3 class="text-lg font-bold mb-4">تقرير أرصدة العملاء</h3>
-          <table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-slate-100"><th class="p-2 border">العميل</th><th class="p-2 border">الهاتف</th><th class="p-2 border">الرصيد</th></tr></thead>
-          <tbody>${db.customers.map(c => `<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border">${c.phone || '-'}</td><td class="p-2 border font-bold">${fmt(c.balance)} ج.م</td></tr>`).join('') || '<tr><td colspan="3" class="p-4 text-center text-slate-400">لا توجد بيانات</td></tr>'}</tbody></table>
-          <p class="mt-4 font-bold text-indigo-700">الإجمالي: ${fmt(sum)} ج.م</p>`;
+        el.innerHTML = `<h3 class="text-lg font-bold mb-4">تقرير أرصدة العملاء — شركة الماجيك لصناعة البلاستيك</h3>
+          <table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">العميل</th><th class="p-2 border border-zinc-800">الهاتف</th><th class="p-2 border border-zinc-800">الرصيد</th></tr></thead>
+          <tbody>${db.customers.map(c => `<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border">${c.phone || '-'}</td><td class="p-2 border font-bold">${fmt(c.balance)} ج.م</td></tr>`).join('') || '<tr><td colspan="3" class="p-4 text-center text-zinc-400">لا توجد بيانات</td></tr>'}</tbody></table>
+          <p class="mt-4 font-bold text-amber-700">الإجمالي: ${fmt(sum)} ج.م</p>`;
       } else if (rep === 'suppliers') {
         const sum = db.suppliers.reduce((s, c) => s + Number(c.balance), 0);
-        el.innerHTML = `<h3 class="text-lg font-bold mb-4">تقرير أرصدة الموردين</h3>
-          <table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-slate-100"><th class="p-2 border">المورد</th><th class="p-2 border">الهاتف</th><th class="p-2 border">المستحق</th></tr></thead>
-          <tbody>${db.suppliers.map(c => `<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border">${c.phone || '-'}</td><td class="p-2 border font-bold">${fmt(c.balance)} ج.م</td></tr>`).join('') || '<tr><td colspan="3" class="p-4 text-center text-slate-400">لا توجد بيانات</td></tr>'}</tbody></table>
+        el.innerHTML = `<h3 class="text-lg font-bold mb-4">تقرير أرصدة الموردين — شركة الماجيك لصناعة البلاستيك</h3>
+          <table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">المورد</th><th class="p-2 border border-zinc-800">الهاتف</th><th class="p-2 border border-zinc-800">المستحق</th></tr></thead>
+          <tbody>${db.suppliers.map(c => `<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border">${c.phone || '-'}</td><td class="p-2 border font-bold">${fmt(c.balance)} ج.م</td></tr>`).join('') || '<tr><td colspan="3" class="p-4 text-center text-zinc-400">لا توجد بيانات</td></tr>'}</tbody></table>
           <p class="mt-4 font-bold text-amber-700">الإجمالي: ${fmt(sum)} ج.م</p>`;
       } else if (rep === 'stock') {
         const invSum = db.inventory.reduce((s, i) => s + (i.qty * i.price), 0);
         const matSum = db.materials.reduce((s, m) => s + (m.qty * m.price), 0);
         el.innerHTML = `<h3 class="text-lg font-bold mb-4">تقرير جرد المخزن والخامات</h3>
-          <h4 class="font-bold text-slate-700 mb-2">المنتجات التامة (الإجمالي: ${fmt(invSum)} ج.م)</h4>
-          <table class="w-full text-sm text-right border-collapse mb-6"><thead><tr class="bg-slate-100"><th class="p-2 border">الصنف</th><th class="p-2 border">الكمية</th><th class="p-2 border">السعر</th><th class="p-2 border">القيمة</th></tr></thead>
-          <tbody>${db.inventory.map(i => `<tr><td class="p-2 border">${i.name}</td><td class="p-2 border">${i.qty}</td><td class="p-2 border">${fmt(i.price)}</td><td class="p-2 border font-bold">${fmt(i.qty * i.price)}</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-slate-400">لا توجد بيانات</td></tr>'}</tbody></table>
-          <h4 class="font-bold text-slate-700 mb-2">الخامات (الإجمالي: ${fmt(matSum)} ج.م)</h4>
-          <table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-slate-100"><th class="p-2 border">الخامة</th><th class="p-2 border">الكمية</th><th class="p-2 border">السعر</th><th class="p-2 border">القيمة</th></tr></thead>
-          <tbody>${db.materials.map(m => `<tr><td class="p-2 border">${m.name}</td><td class="p-2 border">${m.qty}</td><td class="p-2 border">${fmt(m.price)}</td><td class="p-2 border font-bold">${fmt(m.qty * m.price)}</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-slate-400">لا توجد بيانات</td></tr>'}</tbody></table>`;
+          <h4 class="font-bold text-zinc-800 mb-2">المنتجات التامة (الإجمالي: ${fmt(invSum)} ج.م)</h4>
+          <table class="w-full text-sm text-right border-collapse mb-6"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">الصنف</th><th class="p-2 border border-zinc-800">الكمية</th><th class="p-2 border border-zinc-800">السعر</th><th class="p-2 border border-zinc-800">القيمة</th></tr></thead>
+          <tbody>${db.inventory.map(i => `<tr><td class="p-2 border">${i.name}</td><td class="p-2 border">${i.qty}</td><td class="p-2 border">${fmt(i.price)}</td><td class="p-2 border font-bold">${fmt(i.qty * i.price)}</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-zinc-400">لا توجد بيانات</td></tr>'}</tbody></table>
+          <h4 class="font-bold text-zinc-800 mb-2">الخامات (الإجمالي: ${fmt(matSum)} ج.م)</h4>
+          <table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">الخامة</th><th class="p-2 border border-zinc-800">الكمية</th><th class="p-2 border border-zinc-800">السعر</th><th class="p-2 border border-zinc-800">القيمة</th></tr></thead>
+          <tbody>${db.materials.map(m => `<tr><td class="p-2 border">${m.name}</td><td class="p-2 border">${m.qty}</td><td class="p-2 border">${fmt(m.price)}</td><td class="p-2 border font-bold">${fmt(m.qty * m.price)}</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center text-zinc-400">لا توجد بيانات</td></tr>'}</tbody></table>`;
       } else if (rep === 'treasury') {
         const t = getTreasuryTotals();
         el.innerHTML = `<h3 class="text-lg font-bold mb-4">تقرير حركة الخزينة</h3>
           <div class="grid grid-cols-2 gap-4 mb-4">
-            <div class="p-4 bg-emerald-50 rounded-xl border"><b>نقداً (كاش)</b><p>وارد: ${fmt(t.cashIn)} | منصرف: ${fmt(t.cashOut)}</p><p class="font-bold">الصافي: ${fmt(t.cashNet)} ج.م</p></div>
-            <div class="p-4 bg-rose-50 rounded-xl border"><b>فودافون كاش</b><p>وارد: ${fmt(t.vfIn)} | منصرف: ${fmt(t.vfOut)}</p><p class="font-bold">الصافي: ${fmt(t.vfNet)} ج.م</p></div>
+            <div class="p-4 bg-zinc-950 text-white rounded-xl border border-amber-500/40"><b class="text-amber-400">نقداً (كاش)</b><p>وارد: ${fmt(t.cashIn)} | منصرف: ${fmt(t.cashOut)}</p><p class="font-bold mt-1">الصافي: ${fmt(t.cashNet)} ج.م</p></div>
+            <div class="p-4 bg-zinc-950 text-white rounded-xl border border-amber-500/40"><b class="text-amber-400">فودافون كاش</b><p>وارد: ${fmt(t.vfIn)} | منصرف: ${fmt(t.vfOut)}</p><p class="font-bold mt-1">الصافي: ${fmt(t.vfNet)} ج.م</p></div>
           </div>`;
       } else if (rep === 'sales') {
         const tot = db.invoices.reduce((s, x) => s + Number(x.total), 0);
         const paid = db.invoices.reduce((s, x) => s + Number(x.paid), 0);
         el.innerHTML = `<h3 class="text-lg font-bold mb-4">تقرير المبيعات والفواتير</h3>
-          <table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-slate-100"><th class="p-2 border">رقم</th><th class="p-2 border">التاريخ</th><th class="p-2 border">العميل</th><th class="p-2 border">الإجمالي</th><th class="p-2 border">المدفوع</th><th class="p-2 border">المتبقي</th></tr></thead>
-          <tbody>${db.invoices.map(i => `<tr><td class="p-2 border">#${i.number}</td><td class="p-2 border">${i.date}</td><td class="p-2 border">${i.customerName}</td><td class="p-2 border">${fmt(i.total)}</td><td class="p-2 border text-emerald-700">${fmt(i.paid)}</td><td class="p-2 border text-rose-600">${fmt(i.remaining)}</td></tr>`).join('') || '<tr><td colspan="6" class="p-4 text-center text-slate-400">لا توجد فواتير</td></tr>'}</tbody></table>
+          <table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">رقم</th><th class="p-2 border border-zinc-800">التاريخ</th><th class="p-2 border border-zinc-800">العميل</th><th class="p-2 border border-zinc-800">الإجمالي</th><th class="p-2 border border-zinc-800">المدفوع</th><th class="p-2 border border-zinc-800">المتبقي</th></tr></thead>
+          <tbody>${db.invoices.map(i => `<tr><td class="p-2 border">#${i.number}</td><td class="p-2 border">${i.date}</td><td class="p-2 border">${i.customerName}</td><td class="p-2 border">${fmt(i.total)}</td><td class="p-2 border text-emerald-700">${fmt(i.paid)}</td><td class="p-2 border text-rose-600">${fmt(i.remaining)}</td></tr>`).join('') || '<tr><td colspan="6" class="p-4 text-center text-zinc-400">لا توجد فواتير</td></tr>'}</tbody></table>
           <p class="mt-4 font-bold">إجمالي المبيعات: ${fmt(tot)} ج.م | المحصل: ${fmt(paid)} ج.م | الآجل: ${fmt(tot - paid)} ج.م</p>`;
       } else if (rep === 'purchases') {
         const tot = db.purchases.reduce((s, x) => s + Number(x.total), 0);
         const paid = db.purchases.reduce((s, x) => s + Number(x.paid), 0);
         el.innerHTML = `<h3 class="text-lg font-bold mb-4">تقرير المشتريات (خامات)</h3>
-          <table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-slate-100"><th class="p-2 border">رقم</th><th class="p-2 border">التاريخ</th><th class="p-2 border">المورد</th><th class="p-2 border">الإجمالي</th><th class="p-2 border">المدفوع</th><th class="p-2 border">المتبقي</th></tr></thead>
-          <tbody>${db.purchases.map(p => `<tr><td class="p-2 border">#${p.number}</td><td class="p-2 border">${p.date}</td><td class="p-2 border">${p.supplierName}</td><td class="p-2 border">${fmt(p.total)}</td><td class="p-2 border text-emerald-700">${fmt(p.paid)}</td><td class="p-2 border text-rose-600">${fmt(p.remaining)}</td></tr>`).join('') || '<tr><td colspan="6" class="p-4 text-center text-slate-400">لا توجد فواتير مشتريات</td></tr>'}</tbody></table>
+          <table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">رقم</th><th class="p-2 border border-zinc-800">التاريخ</th><th class="p-2 border border-zinc-800">المورد</th><th class="p-2 border border-zinc-800">الإجمالي</th><th class="p-2 border border-zinc-800">المدفوع</th><th class="p-2 border border-zinc-800">المتبقي</th></tr></thead>
+          <tbody>${db.purchases.map(p => `<tr><td class="p-2 border">#${p.number}</td><td class="p-2 border">${p.date}</td><td class="p-2 border">${p.supplierName}</td><td class="p-2 border">${fmt(p.total)}</td><td class="p-2 border text-emerald-700">${fmt(p.paid)}</td><td class="p-2 border text-rose-600">${fmt(p.remaining)}</td></tr>`).join('') || '<tr><td colspan="6" class="p-4 text-center text-zinc-400">لا توجد فواتير مشتريات</td></tr>'}</tbody></table>
           <p class="mt-4 font-bold text-amber-700">إجمالي المشتريات: ${fmt(tot)} ج.م | المسدد: ${fmt(paid)} ج.م | المتبقي للموردين: ${fmt(tot - paid)} ج.م</p>`;
       }
     }
