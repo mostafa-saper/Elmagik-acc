@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>النظام المحاسبي المتكامل</title>
+  <title>شركة الماجيك</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Font: Cairo -->
@@ -32,7 +32,7 @@
           <i class="fa-solid fa-calculator"></i>
         </div>
         <div>
-          <h1 class="font-bold text-base leading-tight">النظام المحاسبي</h1>
+          <h1 class="font-bold text-base leading-tight">شركة الماجيك</h1>
           <p class="text-xs text-slate-400">مبيعات ومشتريات وجرد</p>
         </div>
       </div>
@@ -70,15 +70,18 @@
         </button>
       </nav>
 
-      <!-- Backup & Clear -->
+      <!-- Backup, Password & Clear -->
       <div class="p-3 border-t border-slate-800 space-y-2">
+        <button onclick="openChangePasswordModal()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-400 transition">
+          <i class="fa-solid fa-lock"></i> تغيير كلمة المرور
+        </button>
         <button onclick="exportBackup()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-emerald-400 transition">
           <i class="fa-solid fa-download"></i> تصدير نسخة احتياطية
         </button>
-        <label class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-sky-400 transition cursor-pointer">
+        <button onclick="triggerImportBackup()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-sky-400 transition">
           <i class="fa-solid fa-upload"></i> استيراد نسخة احتياطية
-          <input type="file" accept=".json" onchange="importBackup(event)" class="hidden" />
-        </label>
+        </button>
+        <input type="file" id="import-backup-input" accept=".json" onchange="importBackup(event)" class="hidden" />
         <button onclick="clearAllData()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 text-xs font-semibold text-rose-400 transition">
           <i class="fa-solid fa-trash-can"></i> مسح جميع البيانات
         </button>
@@ -279,7 +282,7 @@
           </div>
         </section>
 
-        <!-- 8. PURCHASE INVOICES (فواتير المشتريات - تضيف للموردين والخامات) -->
+        <!-- 8. PURCHASE INVOICES -->
         <section id="sec-purchases" class="app-section hidden space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
             <p class="text-sm text-slate-600">الفاتورة تضيف تلقائياً إلى <b>الخامات</b>، وتضيف المتبقي لحساب <b>المورد</b>، وتسجل المدفوع كـ <b>منصرف في الخزينة</b>.</p>
@@ -361,8 +364,63 @@
 
   <script>
     const STORAGE_KEY = 'magic_accounting_v5_ledger';
+    const PASSWORD_KEY = 'magic_company_admin_pass';
     let currentTreasuryFilter = 'all';
     let currentReport = 'customers';
+
+    // Password helper (Default: 1234)
+    const getAdminPassword = () => localStorage.getItem(PASSWORD_KEY) || '1234';
+    const requirePassword = (actionLabel) => {
+      const entered = prompt(`أدخل كلمة المرور لـ (${actionLabel}):`);
+      if (entered === null) return false;
+      if (entered !== getAdminPassword()) {
+        alert('كلمة المرور غير صحيحة! تم إلغاء العملية.');
+        return false;
+      }
+      return true;
+    };
+
+    function openChangePasswordModal() {
+      openModal('تغيير كلمة المرور', `
+        <form onsubmit="saveNewPassword(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">كلمة المرور الحالية * (الافتراضية: 1234)</label>
+            <input type="password" name="oldPass" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">كلمة المرور الجديدة *</label>
+            <input type="password" name="newPass" required minlength="3" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">تأكيد كلمة المرور الجديدة *</label>
+            <input type="password" name="confirmPass" required minlength="3" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold">حفظ كلمة المرور</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveNewPassword(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const oldPass = fd.get('oldPass');
+      const newPass = fd.get('newPass');
+      const confirmPass = fd.get('confirmPass');
+      if (oldPass !== getAdminPassword()) {
+        alert('كلمة المرور الحالية غير صحيحة!');
+        return;
+      }
+      if (newPass !== confirmPass) {
+        alert('كلمة المرور الجديدة غير متطابقة!');
+        return;
+      }
+      localStorage.setItem(PASSWORD_KEY, newPass);
+      alert('تم تغيير كلمة المرور بنجاح.');
+      closeModal();
+    }
 
     const emptyDB = () => ({
       customers: [],
@@ -593,6 +651,7 @@
     }
 
     function deleteParty(type, id) {
+      if (!requirePassword(type === 'customers' ? 'حذف عميل' : 'حذف مورد')) return;
       if (!confirm('هل أنت متأكد من الحذف؟ سيتم حذف سجل الحركات المرتبط به أيضاً.')) return;
       db[type] = db[type].filter(x => x.id !== id);
       db.partyTx = db.partyTx.filter(tx => !(tx.partyType === type && tx.partyId === id));
@@ -689,6 +748,7 @@
     }
 
     function deletePartyTx(txId) {
+      if (!requirePassword('حذف حركة من كشف الحساب')) return;
       if (!confirm('سيتم حذف الحركة وعكس تأثيرها على الرصيد والخزينة. هل أنت متأكد؟')) return;
       const tx = db.partyTx.find(x => x.id === txId);
       if (!tx) return;
@@ -889,6 +949,7 @@
     }
 
     function deleteStock(type, id) {
+      if (!requirePassword(type === 'inventory' ? 'حذف منتج من المخزن' : 'حذف خامة')) return;
       if (!confirm('هل أنت متأكد من الحذف؟')) return;
       db[type] = db[type].filter(x => x.id !== id);
       saveDB();
@@ -1019,6 +1080,7 @@
     }
 
     function deleteTreasury(id) {
+      if (!requirePassword('حذف حركة من الخزينة')) return;
       if (!confirm('هل أنت متأكد من حذف هذه الحركة؟')) return;
       db.treasury = db.treasury.filter(x => x.id !== id);
       saveDB();
@@ -1212,6 +1274,7 @@
     }
 
     function deleteInvoice(id) {
+      if (!requirePassword('حذف فاتورة مبيعات')) return;
       if (!confirm('سيتم حذف الفاتورة وإرجاع الكميات للمخزن وعكس رصيد العميل وحركة الخزينة. هل أنت متأكد؟')) return;
       const inv = db.invoices.find(x => x.id === id);
       if (!inv) return;
@@ -1260,7 +1323,7 @@
       `);
     }
 
-    // 8. PURCHASE INVOICES CRUD (تضيف للموردين والخامات وتُسجل منصرف بالخزينة)
+    // 8. PURCHASE INVOICES CRUD
     let tempPurchaseItems = [];
 
     function renderPurchases() {
@@ -1409,7 +1472,6 @@
       const purId = uid();
       const purNum = 2001 + db.purchases.length;
 
-      // 1. Add quantities to materials (and update latest unit price)
       tempPurchaseItems.forEach(it => {
         const mat = db.materials.find(m => m.id === it.matId);
         if (mat) {
@@ -1418,12 +1480,10 @@
         }
       });
 
-      // 2. Add remaining to supplier balance
       if (supp && remaining > 0) {
         supp.balance = (Number(supp.balance) || 0) + remaining;
       }
 
-      // 3. Record paid amount as 'out' in treasury
       let treasuryId = null;
       if (paid > 0) {
         treasuryId = uid();
@@ -1458,6 +1518,7 @@
     }
 
     function deletePurchase(id) {
+      if (!requirePassword('حذف فاتورة مشتريات')) return;
       if (!confirm('سيتم حذف فاتورة المشتريات وخصم الكميات من الخامات وعكس رصيد المورد وحركة الخزينة. هل أنت متأكد؟')) return;
       const p = db.purchases.find(x => x.id === id);
       if (!p) return;
@@ -1682,13 +1743,20 @@
       }
     }
 
-    // Backup & Clear
+    // Backup & Clear (Protected by Password)
     function exportBackup() {
+      if (!requirePassword('تصدير نسخة احتياطية')) return;
       const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `accounting_backup_${todayISO()}.json`;
+      a.download = `magic_backup_${todayISO()}.json`;
       a.click();
+    }
+
+    function triggerImportBackup() {
+      if (!requirePassword('استيراد نسخة احتياطية')) return;
+      document.getElementById('import-backup-input').value = '';
+      document.getElementById('import-backup-input').click();
     }
 
     function importBackup(e) {
@@ -1708,6 +1776,7 @@
     }
 
     function clearAllData() {
+      if (!requirePassword('مسح جميع البيانات')) return;
       if (!confirm('تحذير: سيتم مسح جميع البيانات نهائياً من المتصفح. هل أنت متأكد؟')) return;
       db = emptyDB();
       saveDB();
