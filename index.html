@@ -1306,6 +1306,39 @@
       saveDB(); openStatementModal(tx.partyType, tx.partyId);
     }
 
+    // ==================== WATERMARK HELPER ====================
+    function addWatermarkToClone(clone) {
+      clone.style.position = 'relative';
+      clone.style.overflow = 'hidden';
+
+      const wm = document.createElement('div');
+      wm.style.position = 'absolute';
+      wm.style.inset = '0';
+      wm.style.display = 'flex';
+      wm.style.alignItems = 'center';
+      wm.style.justifyContent = 'center';
+      wm.style.pointerEvents = 'none';
+      wm.style.zIndex = '0';
+
+      const wmImg = document.createElement('img');
+      wmImg.src = 'LOGO.PNG';
+      wmImg.style.width = '65%';
+      wmImg.style.maxWidth = '480px';
+      wmImg.style.opacity = '0.08';
+      wmImg.style.transform = 'rotate(-20deg)';
+      wmImg.style.objectFit = 'contain';
+      wmImg.onerror = () => wm.remove();
+
+      wm.appendChild(wmImg);
+
+      Array.from(clone.children).forEach(ch => {
+        ch.style.position = 'relative';
+        ch.style.zIndex = '1';
+      });
+
+      clone.insertBefore(wm, clone.firstChild);
+    }
+
     // ==================== FIXED-WIDTH WHATSAPP IMAGE EXPORT ====================
     async function sendDocImageWhatsApp(areaId, docTitle, partyName, partyPhone, btnEl) {
       const card = document.getElementById(areaId);
@@ -1328,6 +1361,7 @@
       clone.style.maxWidth = 'none';
       clone.querySelectorAll('.no-capture').forEach(el => el.remove());
       clone.querySelectorAll('.overflow-x-auto').forEach(el => { el.style.overflow = 'visible'; });
+      addWatermarkToClone(clone);
       wrapper.appendChild(clone);
       document.body.appendChild(wrapper);
 
@@ -1955,6 +1989,7 @@
       clone.style.maxWidth = 'none';
       clone.querySelectorAll('.no-capture, .no-print').forEach(node => node.remove());
       clone.querySelectorAll('.overflow-x-auto').forEach(node => { node.style.overflow = 'visible'; });
+      addWatermarkToClone(clone);
       wrapper.appendChild(clone);
       document.body.appendChild(wrapper);
 
