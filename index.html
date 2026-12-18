@@ -1306,7 +1306,7 @@
       saveDB(); openStatementModal(tx.partyType, tx.partyId);
     }
 
-    // ==================== WATERMARK HELPER ====================
+    // ==================== WATERMARK HELPER FOR IMAGES ====================
     function addWatermarkToClone(clone) {
       clone.style.position = 'relative';
       clone.style.overflow = 'hidden';
@@ -1324,7 +1324,7 @@
       wmImg.src = 'LOGO.PNG';
       wmImg.style.width = '65%';
       wmImg.style.maxWidth = '480px';
-      wmImg.style.opacity = '0.08';
+      wmImg.style.opacity = '0.10';
       wmImg.style.transform = 'rotate(-20deg)';
       wmImg.style.objectFit = 'contain';
       wmImg.onerror = () => wm.remove();
@@ -1967,12 +1967,39 @@
         </div>`;
     }
 
-    // ==================== FIXED-WIDTH AUDIT PDF EXPORT ====================
+    // ==================== SMART AUDIT PDF EXPORT (NO CUT ROWS + WATERMARK PER PAGE) ====================
     async function sendAuditPdfWhatsApp(btnEl) {
       const el = document.getElementById('audit-content');
       if (!el) return;
       const origHTML = btnEl ? btnEl.innerHTML : '';
       if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري إنشاء PDF...'; }
+
+      const loadLogoData = () => new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth;
+          c.height = img.naturalHeight;
+          const ctx = c.getContext('2d');
+          ctx.globalAlpha = 0.12;
+          ctx.drawImage(img, 0, 0);
+          resolve({ data: c.toDataURL('image/png'), ratio: img.naturalHeight / img.naturalWidth });
+        };
+        img.onerror = () => resolve(null);
+        img.src = 'LOGO.PNG';
+      });
+
+      const addPdfWatermark = (pdf, logoInfo) => {
+        if (!logoInfo) return;
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const wmW = pageWidth * 0.6;
+        const wmH = wmW * logoInfo.ratio;
+        const x = (pageWidth - wmW) / 2;
+        const y = (pageHeight - wmH) / 2;
+        pdf.addImage(logoInfo.data, 'PNG', x, y, wmW, wmH);
+      };
 
       const wrapper = document.createElement('div');
       wrapper.style.position = 'fixed';
@@ -1980,7 +2007,7 @@
       wrapper.style.top = '0';
       wrapper.style.width = '900px';
       wrapper.style.backgroundColor = '#ffffff';
-      wrapper.style.padding = '20px';
+      wrapper.style.padding = '16px';
       wrapper.style.direction = 'rtl';
       wrapper.style.zIndex = '-1';
 
@@ -1989,36 +2016,44 @@
       clone.style.maxWidth = 'none';
       clone.querySelectorAll('.no-capture, .no-print').forEach(node => node.remove());
       clone.querySelectorAll('.overflow-x-auto').forEach(node => { node.style.overflow = 'visible'; });
-      addWatermarkToClone(clone);
       wrapper.appendChild(clone);
       document.body.appendChild(wrapper);
 
       try {
-        const canvas = await html2canvas(wrapper, {
-          scale: 2,
-          width: 900,
-          windowWidth: 900,
-          backgroundColor: '#ffffff',
-          useCORS: true,
-          logging: false
-        });
-        const imgData = canvas.toDataURL('image/png');
+        const logoInfo = await loadLogoData();
         const { jsPDF } = window.jspdf;
         const pdf = new jsPDF('p', 'mm', 'a4');
         const pageWidth = pdf.internal.pageSize.getWidth();
         const pageHeight = pdf.internal.pageSize.getHeight();
-        const imgHeight = (canvas.height * pageWidth) / canvas.width;
-        let heightLeft = imgHeight;
-        let position = 0;
+        const margin = 8;
+        const usableW = pageWidth - margin * 2;
+        let currentY = margin;
 
-        pdf.addImage(imgData, 'PNG', 0, position, pageWidth, imgHeight);
-        heightLeft -= pageHeight;
-        while (heightLeft > 0) {
-          position = heightLeft - imgHeight;
-          pdf.addPage();
-          pdf.addImage(imgData, 'PNG', 0, position, pageWidth, imgHeight);
-          heightLeft -= pageHeight;
+        const container = clone.querySelector('div') || clone;
+        const blocks = Array.from(container.children);
+
+        for (const block of blocks) {
+          const canvas = await html2canvas(block, {
+            scale: 2,
+            width: 868,
+            windowWidth: 900,
+            backgroundColor: '#ffffff',
+            useCORS: true,
+            logging: false
+          });
+          const blockH = (canvas.height * usableW) / canvas.width;
+
+          if (currentY + blockH > pageHeight - margin && currentY > margin) {
+            addPdfWatermark(pdf, logoInfo);
+            pdf.addPage();
+            currentY = margin;
+          }
+
+          pdf.addImage(canvas.toDataURL('image/png'), 'PNG', margin, currentY, usableW, blockH);
+          currentY += blockH + 4;
         }
+
+        addPdfWatermark(pdf, logoInfo);
 
         const fileName = `الجرد_الشامل_شركة_الماجيك_${todayISO()}.pdf`;
         const pdfBlob = pdf.output('blob');
