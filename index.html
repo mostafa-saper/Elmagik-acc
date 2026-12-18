@@ -504,7 +504,7 @@
           <div class="no-print bg-white p-4 rounded-2xl shadow-sm border gold-border flex flex-wrap items-end justify-between gap-4">
             <div class="flex flex-wrap items-end gap-3">
               <div>
-                <label class="block text-xs font-bold text-zinc-600 mb-1">حساب صافي الربح من تاريخ:</label>
+                <label class="block text-xs font-bold text-zinc-600 mb-1">مقارنة صافي المركز المالي من تاريخ:</label>
                 <input type="date" id="audit-from" onchange="renderAudit()" class="px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-500" />
               </div>
               <div>
@@ -803,7 +803,7 @@
       treasury: ['يومية الخزينة', 'متابعة النقدية (كاش)، فودافون كاش، واتصالات كاش'],
       invoices: ['فواتير المبيعات', 'إنشاء فواتير مربوطة تلقائياً بالمخزن والعملاء والخزينة (مع بيع نقدي سريع)'],
       purchases: ['فواتير المشتريات (خامات)', 'تضيف الكمية للخامات والمبلغ للموردين وتُسجل بالخزينة'],
-      audit: ['الجرد الشامل وصافي الربح', 'جرد العملاء والمصنعية والموردين والشركاء والمخزن والخامات وحساب صافي الربح'],
+      audit: ['الجرد الشامل وصافي المركز المالي', 'مقارنة صافي المركز المالي من بداية المدة لنهاية المدة والفرق بينهم'],
       reports: ['التقارير الشاملة', 'تقارير جاهزة للعرض والطباعة'],
       users: ['المستخدمين والصلاحيات', 'إنشاء حسابات وكلمات مرور للموظفين وتحديد الأقسام المسموحة لكل مستخدم']
     };
@@ -1819,14 +1819,28 @@
       const matTotal = db.materials.reduce((s,m)=>s+(Number(m.qty)*Number(m.price)),0);
       const { cashNet, vfNet, etNet } = getTreasuryTotals();
       const totalTreasury = cashNet + vfNet + etNet;
-      const totalAssets = custTotal + mfgTotal + partTotal + invTotal + matTotal + totalTreasury;
-      const netPosition = totalAssets - suppTotal;
 
-      const periodSales = db.invoices.filter(i=>inRange(i.date)).reduce((s,i)=>s+(Number(i.total)||0),0);
-      const periodPurchases = db.purchases.filter(p=>inRange(p.date)).reduce((s,p)=>s+(Number(p.total)||0),0);
+      const totalAssetsEnd = custTotal + mfgTotal + partTotal + invTotal + matTotal + totalTreasury;
+      const netPositionEnd = totalAssetsEnd - suppTotal;
+
       const periodIn = db.treasury.filter(t=>inRange(t.date)&&t.type==='in').reduce((s,t)=>s+(Number(t.amount)||0),0);
       const periodOut = db.treasury.filter(t=>inRange(t.date)&&t.type==='out').reduce((s,t)=>s+(Number(t.amount)||0),0);
-      const netCashFlow = periodIn - periodOut;
+      const periodSalesRem = db.invoices.filter(i=>inRange(i.date)).reduce((s,i)=>s+(Number(i.remaining)||0),0);
+      const periodPurRem = db.purchases.filter(p=>inRange(p.date)).reduce((s,p)=>s+(Number(p.remaining)||0),0);
+
+      const debitPartyChange = db.partyTx
+        .filter(t => inRange(t.date) && (t.partyType === 'customers' || t.partyType === 'manufacturing' || t.partyType === 'partners'))
+        .reduce((s, t) => s + (t.kind === 'debt' ? Number(t.amount)||0 : -(Number(t.amount)||0)), 0);
+
+      const suppChange = db.partyTx
+        .filter(t => inRange(t.date) && t.partyType === 'suppliers')
+        .reduce((s, t) => s + (t.kind === 'debt' ? Number(t.amount)||0 : -(Number(t.amount)||0)), 0);
+
+      const netChange = (periodIn - periodOut) + (debitPartyChange + periodSalesRem) - (suppChange + periodPurRem);
+      const netPositionStart = netPositionEnd - netChange;
+      const diff = netPositionEnd - netPositionStart;
+      const diffColor = diff > 0 ? 'text-emerald-400' : (diff < 0 ? 'text-rose-400' : 'text-amber-300');
+      const diffSign = diff > 0 ? '+' : '';
 
       const periodLabel = (from || to) ? `الفترة من ${from || 'البداية'} إلى ${to || 'اليوم'}` : 'كل المدة حتى تاريخه';
 
@@ -1835,44 +1849,28 @@
           <div class="flex items-center justify-between bg-zinc-950 text-white p-5 rounded-xl border border-amber-500/40">
             <div>
               <h3 class="text-xl font-extrabold text-amber-400">شركة الماجيك لصناعة البلاستيك</h3>
-              <p class="text-xs text-zinc-300 mt-1">تقرير الجرد الشامل وصافي الربح والمركز المالي</p>
+              <p class="text-xs text-zinc-300 mt-1">تقرير صافي المركز المالي (مقارنة بداية المدة ونهاية المدة)</p>
               <p class="text-[11px] text-amber-300/80 mt-0.5">${periodLabel} — تاريخ الطباعة: ${todayISO()}</p>
             </div>
             <img src="LOGO.PNG" alt="AL-MAGIC" class="h-14 w-auto object-contain rounded bg-black p-1" onerror="this.style.display='none'" />
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+            <div class="bg-zinc-50 rounded-2xl p-5 border-2 border-zinc-200">
+              <p class="text-xs text-zinc-500 font-bold">صافي المركز المالي (بداية المدة)</p>
+              <p class="text-2xl font-extrabold text-zinc-900 mt-2">${fmt(netPositionStart)} ج.م</p>
+              <p class="text-[11px] text-zinc-400 mt-1">${from || 'بداية النشاط'}</p>
+            </div>
+            <div class="bg-zinc-50 rounded-2xl p-5 border-2 border-amber-500/40">
+              <p class="text-xs text-amber-900 font-bold">صافي المركز المالي (نهاية المدة)</p>
+              <p class="text-2xl font-extrabold text-zinc-900 mt-2">${fmt(netPositionEnd)} ج.م</p>
+              <p class="text-[11px] text-zinc-500 mt-1">الأصول: ${fmt(totalAssetsEnd)} − الموردين: ${fmt(suppTotal)}</p>
+            </div>
             <div class="black-gold-card text-white rounded-2xl p-5">
-              <p class="text-xs text-amber-300 font-bold">صافي التدفق النقدي (الوارد − المنصرف)</p>
-              <p class="text-2xl font-extrabold mt-1 gold-text">${fmt(netCashFlow)} ج.م</p>
-              <div class="grid grid-cols-2 gap-2 mt-3 text-xs">
-                <div class="bg-zinc-900 p-2.5 rounded-lg border border-emerald-500/30">الوارد: <b class="text-emerald-400">${fmt(periodIn)} ج.م</b></div>
-                <div class="bg-zinc-900 p-2.5 rounded-lg border border-rose-500/30">المنصرف: <b class="text-rose-400">${fmt(periodOut)} ج.م</b></div>
-              </div>
-              <div class="grid grid-cols-2 gap-2 mt-2 text-xs">
-                <div class="bg-zinc-900 p-2.5 rounded-lg">إجمالي المبيعات: <b class="text-amber-300">${fmt(periodSales)} ج.م</b></div>
-                <div class="bg-zinc-900 p-2.5 rounded-lg">إجمالي المشتريات: <b class="text-amber-300">${fmt(periodPurchases)} ج.م</b></div>
-              </div>
+              <p class="text-xs text-amber-300 font-bold">الفرق بين البداية والنهاية</p>
+              <p class="text-2xl font-extrabold mt-2 ${diffColor}">${diffSign}${fmt(diff)} ج.م</p>
+              <p class="text-[11px] text-zinc-400 mt-1">${diff > 0 ? 'زيادة في صافي المركز المالي' : (diff < 0 ? 'انخفاض في صافي المركز المالي' : 'لا يوجد تغير')}</p>
             </div>
-            <div class="bg-zinc-50 rounded-2xl p-5 border-2 border-amber-500/40 flex flex-col justify-between">
-              <div>
-                <p class="text-xs text-zinc-500 font-bold">صافي المركز المالي العام (الأصول − الالتزامات)</p>
-                <p class="text-3xl font-extrabold text-zinc-900 mt-1">${fmt(netPosition)} ج.م</p>
-              </div>
-              <div class="grid grid-cols-2 gap-2 mt-3 text-xs">
-                <div class="bg-white p-2.5 rounded-lg border">إجمالي ما لنا (الأصول): <b class="text-emerald-700">${fmt(totalAssets)} ج.م</b></div>
-                <div class="bg-white p-2.5 rounded-lg border">إجمالي ما علينا (الموردين): <b class="text-rose-600">${fmt(suppTotal)} ج.م</b></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center text-xs">
-            <div class="bg-zinc-50 p-3 rounded-xl border gold-border"><p class="text-zinc-500 font-bold">العملاء</p><p class="text-sm font-extrabold text-zinc-900 mt-1">${fmt(custTotal)} ج.م</p></div>
-            <div class="bg-zinc-50 p-3 rounded-xl border gold-border"><p class="text-zinc-500 font-bold">المصنعية</p><p class="text-sm font-extrabold text-zinc-900 mt-1">${fmt(mfgTotal)} ج.م</p></div>
-            <div class="bg-amber-50 p-3 rounded-xl border gold-border"><p class="text-amber-900 font-bold">الشركاء (عليهم)</p><p class="text-sm font-extrabold text-amber-900 mt-1">${fmt(partTotal)} ج.م</p></div>
-            <div class="bg-zinc-50 p-3 rounded-xl border gold-border"><p class="text-zinc-500 font-bold">المخزن (منتجات)</p><p class="text-sm font-extrabold text-zinc-900 mt-1">${fmt(invTotal)} ج.م</p></div>
-            <div class="bg-zinc-50 p-3 rounded-xl border gold-border"><p class="text-zinc-500 font-bold">الخامات</p><p class="text-sm font-extrabold text-zinc-900 mt-1">${fmt(matTotal)} ج.م</p></div>
-            <div class="bg-rose-50 p-3 rounded-xl border border-rose-200"><p class="text-rose-700 font-bold">الموردين (علينا)</p><p class="text-sm font-extrabold text-rose-700 mt-1">${fmt(suppTotal)} ج.م</p></div>
           </div>
 
           <div class="bg-zinc-950 text-white p-4 rounded-xl border border-amber-500/40 grid grid-cols-1 sm:grid-cols-4 gap-3 text-center text-xs">
@@ -1942,7 +1940,7 @@
 
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           try {
-            await navigator.share({ files: [file], title: 'الجرد الشامل - شركة الماجيك', text: `تقرير الجرد الشامل وصافي الربح بتاريخ ${todayISO()}` });
+            await navigator.share({ files: [file], title: 'الجرد الشامل - شركة الماجيك', text: `تقرير صافي المركز المالي بتاريخ ${todayISO()}` });
             return;
           } catch (err) {
             if (err && err.name === 'AbortError') return;
