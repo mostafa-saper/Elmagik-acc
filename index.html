@@ -32,6 +32,7 @@
       .no-print { display: none !important; }
       body { background: #fff !important; }
       .print-area { width: 100% !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border: none !important; }
+      tr, .border.gold-border { break-inside: avoid; page-break-inside: avoid; }
     }
   </style>
 </head>
@@ -1467,18 +1468,72 @@
     }
 
     async function sendAuditPdfWhatsApp(btnEl) {
-      const el = document.getElementById('audit-content'); if (!el) return;
-      const origHTML = btnEl ? btnEl.innerHTML : ''; if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري إنشاء PDF...'; }
+      const el = document.getElementById('audit-content');
+      if (!el) return;
+      const origHTML = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري إنشاء PDF...';
+      }
+
       const wrapper = document.createElement('div');
       wrapper.style.cssText = 'position:fixed;left:-9999px;top:0;width:900px;background:#fff;padding:16px;direction:rtl;z-index:-1;';
-      const clone = el.cloneNode(true); wrapper.appendChild(clone); document.body.appendChild(wrapper);
+      const clone = el.cloneNode(true);
+      wrapper.appendChild(clone);
+      document.body.appendChild(wrapper);
+
       try {
-        const { jsPDF } = window.jspdf; const pdf = new jsPDF('p', 'mm', 'a4');
-        const canvas = await html2canvas(clone, { scale: 2, width: 868, windowWidth: 900, backgroundColor: '#ffffff', useCORS: true });
-        const usableW = pdf.internal.pageSize.getWidth() - 16;
-        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 8, 8, usableW, (canvas.height * usableW) / canvas.width);
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const canvas = await html2canvas(clone, {
+          scale: 2,
+          width: 868,
+          windowWidth: 900,
+          backgroundColor: '#ffffff',
+          useCORS: true
+        });
+
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const margin = 8;
+        const usableW = pageWidth - margin * 2;
+        const usableH = pageHeight - margin * 2;
+
+        const sliceHeightPx = Math.floor((usableH * canvas.width) / usableW);
+        let offsetY = 0;
+        let pageIndex = 0;
+
+        while (offsetY < canvas.height) {
+          const currentSliceH = Math.min(sliceHeightPx, canvas.height - offsetY);
+          const pageCanvas = document.createElement('canvas');
+          pageCanvas.width = canvas.width;
+          pageCanvas.height = currentSliceH;
+
+          const ctx = pageCanvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+          ctx.drawImage(
+            canvas,
+            0, offsetY, canvas.width, currentSliceH,
+            0, 0, pageCanvas.width, currentSliceH
+          );
+
+          if (pageIndex > 0) pdf.addPage();
+          const imgHeightMm = (currentSliceH * usableW) / canvas.width;
+          pdf.addImage(pageCanvas.toDataURL('image/png'), 'PNG', margin, margin, usableW, imgHeightMm);
+
+          offsetY += currentSliceH;
+          pageIndex++;
+        }
+
         pdf.save(`الجرد_الشامل_${todayISO()}.pdf`);
-      } finally { wrapper.remove(); if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHTML; } }
+      } finally {
+        wrapper.remove();
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerHTML = origHTML;
+        }
+      }
     }
 
     // ==================== REPORTS & BACKUP ====================
