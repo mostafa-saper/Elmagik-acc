@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>شركة الماجيك لصناعة البلاستيك</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#d4af37" />
+  <link rel="apple-touch-icon" href="LOGO.PNG" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- html2canvas for converting statement/audit to image -->
@@ -102,6 +105,9 @@
         </button>
         <button data-section="partners" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
           <i class="fa-solid fa-handshake w-5 text-center"></i> الشركاء (جاري الشريك)
+        </button>
+        <button data-section="workers" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
+          <i class="fa-solid fa-user-gear w-5 text-center"></i> العمال والقبض الأسبوعي
         </button>
         <button data-section="inventory" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition text-zinc-300 hover:bg-zinc-900 hover:text-amber-400">
           <i class="fa-solid fa-boxes-stacked w-5 text-center"></i> المخزن (منتجات)
@@ -290,6 +296,34 @@
                 </tr>
               </thead>
               <tbody id="partners-tbody" class="divide-y divide-zinc-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 3C. WORKERS & WEEKLY PAYROLL -->
+        <section id="sec-workers" class="app-section hidden space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" id="workers-summary-cards"></div>
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
+            <input type="text" id="search-workers" oninput="renderWorkers()" placeholder="ابحث عن عامل بالاسم أو الوظيفة..." class="w-full sm:w-72 px-4 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <button onclick="openWorkerModal()" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow">
+              <i class="fa-solid fa-user-plus"></i> إضافة عامل
+            </button>
+          </div>
+          <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto">
+            <table class="w-full text-sm text-right">
+              <thead class="bg-zinc-950 text-amber-400">
+                <tr>
+                  <th class="p-3 font-bold">#</th>
+                  <th class="p-3 font-bold">اسم العامل</th>
+                  <th class="p-3 font-bold">الوظيفة</th>
+                  <th class="p-3 font-bold">القبض الأسبوعي</th>
+                  <th class="p-3 font-bold">السلف المخصومة</th>
+                  <th class="p-3 font-bold">الخصومات</th>
+                  <th class="p-3 font-bold">الصافي المستحق</th>
+                  <th class="p-3 font-bold text-center">إجراءات والقبض</th>
+                </tr>
+              </thead>
+              <tbody id="workers-tbody" class="divide-y divide-zinc-100"></tbody>
             </table>
           </div>
         </section>
@@ -499,6 +533,7 @@
               <button onclick="renderReport('manufacturing')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700" data-rep="manufacturing">أرصدة المصنعية</button>
               <button onclick="renderReport('suppliers')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700" data-rep="suppliers">أرصدة الموردين</button>
               <button onclick="renderReport('partners')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700" data-rep="partners">أرصدة الشركاء</button>
+              <button onclick="renderReport('workers')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700" data-rep="workers">العمال والقبض</button>
               <button onclick="renderReport('stock')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700" data-rep="stock">جرد المخزن والخامات</button>
               <button onclick="renderReport('treasury')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700" data-rep="treasury">حركة الخزينة</button>
               <button onclick="renderReport('sales')" class="rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700" data-rep="sales">تقرير المبيعات</button>
@@ -585,6 +620,7 @@
       { id: 'manufacturing', label: 'عملاء المصنعية' },
       { id: 'suppliers', label: 'الموردين' },
       { id: 'partners', label: 'الشركاء (جاري الشريك)' },
+      { id: 'workers', label: 'العمال والقبض الأسبوعي' },
       { id: 'inventory', label: 'المخزن (منتجات)' },
       { id: 'materials', label: 'الخامات' },
       { id: 'production', label: 'أوامر التشغيل والتصنيع' },
@@ -714,8 +750,8 @@
     }
     ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => window.addEventListener(evt, resetIdleTimer, { passive: true }));
 
-    const emptyDB = () => ({ customers: [], manufacturing: [], suppliers: [], partners: [], inventory: [], materials: [], production: [], treasury: [], invoices: [], purchases: [], partyTx: [], users: [] });
-    const hasAnyData = (d) => d && ((d.customers?.length||0)+(d.manufacturing?.length||0)+(d.suppliers?.length||0)+(d.partners?.length||0)+(d.inventory?.length||0)+(d.materials?.length||0)+(d.production?.length||0)+(d.treasury?.length||0)+(d.invoices?.length||0)+(d.purchases?.length||0)+(d.partyTx?.length||0)+(d.users?.length||0) > 0);
+    const emptyDB = () => ({ customers: [], manufacturing: [], suppliers: [], partners: [], workers: [], workerTx: [], inventory: [], materials: [], production: [], treasury: [], invoices: [], purchases: [], partyTx: [], users: [] });
+    const hasAnyData = (d) => d && ((d.customers?.length||0)+(d.manufacturing?.length||0)+(d.suppliers?.length||0)+(d.partners?.length||0)+(d.workers?.length||0)+(d.workerTx?.length||0)+(d.inventory?.length||0)+(d.materials?.length||0)+(d.production?.length||0)+(d.treasury?.length||0)+(d.invoices?.length||0)+(d.purchases?.length||0)+(d.partyTx?.length||0)+(d.users?.length||0) > 0);
 
     let db = (() => {
       try { const saved = localStorage.getItem(STORAGE_KEY); if (saved) return { ...emptyDB(), ...JSON.parse(saved) }; } catch (e) {}
@@ -760,6 +796,7 @@
       manufacturing: ['عملاء المصنعية', 'إدارة حسابات التشغيل للغير (أوزان/كميات، سعر المصنعية، التحصيل، وكشف الحساب)'],
       suppliers: ['إدارة الموردين', 'إضافة، تسجيل سداد، وعرض كشف حساب كل مورد'],
       partners: ['الشركاء (جاري الشريك)', 'متابعة المبالغ اللي على الشريك، المسحوبات، السداد، وكشف الحساب'],
+      workers: ['العمال والقبض الأسبوعي', 'إدارة الرواتب الأسبوعية، السُلف، الخصومات، وصرف القبض من الخزينة'],
       inventory: ['المخزن (المنتجات التامة)', 'متابعة الكميات المتاحة والأسعار وقيمة المخزون'],
       materials: ['إدارة الخامات', 'متابعة أرصدة الخامات والأوزان والتكاليف'],
       production: ['أوامر التشغيل والتصنيع', 'سحب الخامات وإضافة المنتجات التامة تلقائياً في المخزن'],
@@ -789,6 +826,7 @@
       if (sec === 'reports') renderReport(currentReport);
       if (sec === 'audit') renderAudit();
       if (sec === 'users') renderUsers();
+      if (sec === 'workers') renderWorkers();
     }
     document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => showSection(btn.dataset.section)));
 
@@ -885,6 +923,243 @@
       if (!confirm('هل أنت متأكد من حذف هذا المستخدم؟')) return;
       db.users = (db.users || []).filter(x => x.id !== id);
       saveDB();
+    }
+
+    // ==================== WORKERS & WEEKLY PAYROLL ====================
+    function getWorkerOpenStats(workerId) {
+      const txs = (db.workerTx || []).filter(t => t.workerId === workerId && !t.settled);
+      const advance = txs.filter(t => t.kind === 'advance').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const deduct = txs.filter(t => t.kind === 'deduct').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      return { advance, deduct };
+    }
+
+    function renderWorkers() {
+      const tbody = document.getElementById('workers-tbody');
+      const cardsEl = document.getElementById('workers-summary-cards');
+      if (!tbody) return;
+      const q = (document.getElementById('search-workers')?.value || '').trim().toLowerCase();
+      const allWorkers = db.workers || [];
+      let totalWeekly = 0, totalAdv = 0, totalDed = 0;
+      allWorkers.forEach(w => {
+        const st = getWorkerOpenStats(w.id);
+        totalWeekly += Number(w.weeklyWage) || 0;
+        totalAdv += st.advance;
+        totalDed += st.deduct;
+      });
+      const totalNet = totalWeekly - totalAdv - totalDed;
+      if (cardsEl) {
+        cardsEl.innerHTML = `
+          <div class="black-gold-card rounded-2xl p-4 text-white">
+            <p class="text-xs text-zinc-400 font-bold">إجمالي القبض الأسبوعي (${allWorkers.length} عامل)</p>
+            <p class="text-xl font-extrabold text-amber-400 mt-1">${fmt(totalWeekly)} ج.م</p>
+          </div>
+          <div class="black-gold-card rounded-2xl p-4 text-white">
+            <p class="text-xs text-zinc-400 font-bold">إجمالي السلف والخصومات المعلقة</p>
+            <p class="text-xl font-extrabold text-rose-400 mt-1">${fmt(totalAdv + totalDed)} ج.م</p>
+          </div>
+          <div class="black-gold-card rounded-2xl p-4 text-white">
+            <p class="text-xs text-zinc-400 font-bold">صافي القبض المستحق للصرف</p>
+            <p class="text-xl font-extrabold text-emerald-400 mt-1">${fmt(totalNet)} ج.م</p>
+          </div>`;
+      }
+      const list = allWorkers.filter(w => w.name.toLowerCase().includes(q) || (w.role || '').toLowerCase().includes(q));
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-zinc-400">لا يوجد عمال مسجلين حالياً — اضغط «إضافة عامل»</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map((w, idx) => {
+        const st = getWorkerOpenStats(w.id);
+        const net = (Number(w.weeklyWage) || 0) - st.advance - st.deduct;
+        const adminBtns = canEditOrDelete()
+          ? `<button onclick="openWorkerModal('${w.id}')" class="px-2 py-1 rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 text-xs font-bold"><i class="fa-solid fa-pen"></i></button>
+             <button onclick="deleteWorker('${w.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>`
+          : '';
+        return `<tr class="hover:bg-amber-50/40">
+          <td class="p-3 text-zinc-500">${idx+1}</td>
+          <td class="p-3 font-bold text-zinc-900">${w.name}</td>
+          <td class="p-3 text-zinc-600 text-xs">${w.role || '-'}</td>
+          <td class="p-3 font-bold">${fmt(w.weeklyWage)} ج.م</td>
+          <td class="p-3 font-bold text-amber-700">${fmt(st.advance)} ج.م</td>
+          <td class="p-3 font-bold text-rose-600">${fmt(st.deduct)} ج.م</td>
+          <td class="p-3 font-extrabold ${net < 0 ? 'text-rose-600' : 'text-emerald-700'}">${fmt(net)} ج.م</td>
+          <td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse">
+            <button onclick="openWorkerTxModal('${w.id}','advance')" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900 hover:bg-amber-200 text-xs font-bold">+ سلفة</button>
+            <button onclick="openWorkerTxModal('${w.id}','deduct')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold">+ خصم</button>
+            <button onclick="openPayWorkerModal('${w.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold"><i class="fa-solid fa-money-bill-wave ml-0.5"></i> صرف القبض</button>
+            <button onclick="openWorkerStatement('${w.id}')" class="px-2 py-1 rounded-lg bg-zinc-900 text-amber-400 hover:bg-zinc-800 text-xs font-bold"><i class="fa-solid fa-file-lines"></i> كشف</button>
+            ${adminBtns}
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openWorkerModal(id = null) {
+      if (id && !canEditOrDelete()) { alert('التعديل متاح للمدير العام فقط.'); return; }
+      const w = id ? (db.workers || []).find(x => x.id === id) : { name: '', phone: '', role: '', weeklyWage: 0 };
+      openModal(id ? 'تعديل بيانات عامل' : 'إضافة عامل جديد', `
+        <form onsubmit="saveWorker(event, '${id || ''}')" class="space-y-4">
+          <div><label class="block text-xs font-bold text-zinc-600 mb-1">اسم العامل *</label><input name="name" required value="${w.name}" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">الوظيفة</label><input name="role" value="${w.role || ''}" placeholder="مثال: فني خط / تعبئة" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">رقم الموبايل (اختياري)</label><input name="phone" value="${w.phone || ''}" placeholder="01012345678" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+          </div>
+          <div><label class="block text-xs font-bold text-zinc-600 mb-1">القبض الأسبوعي الأساسي (ج.م) *</label><input type="number" step="0.01" min="0" name="weeklyWage" required value="${w.weeklyWage}" class="w-full px-3 py-2 border rounded-xl text-sm font-bold" /></div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm font-semibold">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ العامل</button>
+          </div>
+        </form>`);
+    }
+
+    function saveWorker(e, id) {
+      e.preventDefault();
+      if (id && !canEditOrDelete()) return;
+      const fd = new FormData(e.target);
+      const record = { id: id || uid(), name: fd.get('name').trim(), role: fd.get('role').trim(), phone: fd.get('phone').trim(), weeklyWage: Number(fd.get('weeklyWage')) || 0 };
+      if (!db.workers) db.workers = [];
+      if (id) { const idx = db.workers.findIndex(x => x.id === id); if (idx > -1) db.workers[idx] = record; }
+      else db.workers.push(record);
+      saveDB(); closeModal();
+    }
+
+    function deleteWorker(id) {
+      if (!requirePassword('حذف عامل')) return;
+      if (!confirm('هل أنت متأكد من حذف هذا العامل وسجل حركاته؟')) return;
+      db.workers = (db.workers || []).filter(w => w.id !== id);
+      db.workerTx = (db.workerTx || []).filter(t => t.workerId !== id);
+      saveDB();
+    }
+
+    function openWorkerTxModal(workerId, kind) {
+      const w = (db.workers || []).find(x => x.id === workerId);
+      if (!w) return;
+      const isAdv = kind === 'advance';
+      openModal(isAdv ? `تسجيل سُلفة — ${w.name}` : `تسجيل خصم — ${w.name}`, `
+        <form onsubmit="saveWorkerTx(event, '${workerId}', '${kind}')" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">التاريخ</label><input type="date" name="date" required value="${todayISO()}" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">المبلغ (ج.م) *</label><input type="number" step="0.01" min="0.01" name="amount" required class="w-full px-3 py-2 border rounded-xl text-sm font-bold" /></div>
+          </div>
+          ${isAdv ? `<div><label class="block text-xs font-bold text-zinc-600 mb-1">تُصرف السلفة من:</label><select name="wallet" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="cash">كاش</option><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option></select><p class="text-[11px] text-amber-700 mt-1">سيتم تسجيل السلفة تلقائياً كـ «منصرف» في يومية الخزينة وتُخصم عند صرف القبض الأسبوعي.</p></div>` : `<p class="text-[11px] text-rose-600 bg-rose-50 p-2 rounded-lg border border-rose-200">الخصم لا يُصرف من الخزينة، وإنما يُخصم من صافي القبض الأسبوعي للعامل فقط.</p>`}
+          <div><label class="block text-xs font-bold text-zinc-600 mb-1">السبب / البيان *</label><input name="note" required placeholder="${isAdv ? 'مثال: سلفة منتصف الأسبوع' : 'مثال: خصم غياب يوم / تأخير'}" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">${isAdv ? 'صرف السلفة' : 'تسجيل الخصم'}</button>
+          </div>
+        </form>`);
+    }
+
+    function saveWorkerTx(e, workerId, kind) {
+      e.preventDefault();
+      const w = (db.workers || []).find(x => x.id === workerId);
+      if (!w) return;
+      const fd = new FormData(e.target);
+      const date = fd.get('date');
+      const amount = Number(fd.get('amount')) || 0;
+      const note = fd.get('note').trim();
+      const wallet = fd.get('wallet') || 'cash';
+      let treasuryId = null;
+      if (kind === 'advance') {
+        treasuryId = uid();
+        db.treasury.push({ id: treasuryId, date, wallet, type: 'out', amount, note: `سلفة عامل: ${w.name} (${note})` });
+      }
+      if (!db.workerTx) db.workerTx = [];
+      db.workerTx.push({ id: uid(), workerId, date, kind, amount, wallet: kind === 'advance' ? wallet : null, note, settled: false, treasuryId });
+      saveDB(); closeModal();
+    }
+
+    function openPayWorkerModal(workerId) {
+      const w = (db.workers || []).find(x => x.id === workerId);
+      if (!w) return;
+      const st = getWorkerOpenStats(workerId);
+      const wage = Number(w.weeklyWage) || 0;
+      const net = wage - st.advance - st.deduct;
+      openModal(`صرف القبض الأسبوعي — ${w.name}`, `
+        <form onsubmit="confirmPayWorker(event, '${workerId}')" class="space-y-4">
+          <div class="bg-zinc-950 text-white p-4 rounded-xl border border-amber-500/40 space-y-1.5 text-sm">
+            <div class="flex justify-between"><span>القبض الأسبوعي الأساسي:</span><b>${fmt(wage)} ج.م</b></div>
+            <div class="flex justify-between text-amber-400"><span>(-) السلف المعلقة:</span><b>-${fmt(st.advance)} ج.م</b></div>
+            <div class="flex justify-between text-rose-400"><span>(-) الخصومات المعلقة:</span><b>-${fmt(st.deduct)} ج.م</b></div>
+            <div class="flex justify-between text-base border-t border-zinc-700 pt-2 text-emerald-400 font-extrabold"><span>الصافي المستحق للصرف:</span><span>${fmt(Math.max(0, net))} ج.م</span></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">تاريخ الصرف</label><input type="date" name="date" required value="${todayISO()}" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">الصرف من:</label><select name="wallet" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="cash">كاش</option><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option></select></div>
+          </div>
+          <div><label class="block text-xs font-bold text-zinc-600 mb-1">بيان القبض</label><input name="note" value="قبض أسبوعي - ${w.name}" required class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+          <p class="text-[11px] text-zinc-500">عند التأكيد سيتم: صرف الصافي كـ «منصرف» في الخزينة، وتصفير السلف والخصومات الحالية للعامل استعداداً للأسبوع الجديد.</p>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">تأكيد وصرف القبض</button>
+          </div>
+        </form>`);
+    }
+
+    function confirmPayWorker(e, workerId) {
+      e.preventDefault();
+      const w = (db.workers || []).find(x => x.id === workerId);
+      if (!w) return;
+      const fd = new FormData(e.target);
+      const date = fd.get('date');
+      const wallet = fd.get('wallet');
+      const note = fd.get('note').trim();
+      const st = getWorkerOpenStats(workerId);
+      const net = Math.max(0, (Number(w.weeklyWage) || 0) - st.advance - st.deduct);
+      let treasuryId = null;
+      if (net > 0) {
+        treasuryId = uid();
+        db.treasury.push({ id: treasuryId, date, wallet, type: 'out', amount: net, note: `${note} (أساسي: ${fmt(w.weeklyWage)} | سلف: ${fmt(st.advance)} | خصم: ${fmt(st.deduct)})` });
+      }
+      (db.workerTx || []).forEach(t => { if (t.workerId === workerId && !t.settled) t.settled = true; });
+      if (!db.workerTx) db.workerTx = [];
+      db.workerTx.push({ id: uid(), workerId, date, kind: 'payout', amount: net, wallet, note: `${note} — سلف: ${fmt(st.advance)} | خصم: ${fmt(st.deduct)}`, settled: true, treasuryId });
+      saveDB(); closeModal();
+    }
+
+    function deleteWorkerTx(txId) {
+      if (!requirePassword('حذف حركة عامل')) return;
+      if (!confirm('سيتم حذف الحركة وعكس تأثيرها على الخزينة إن وجد. هل أنت متأكد؟')) return;
+      const tx = (db.workerTx || []).find(t => t.id === txId);
+      if (!tx) return;
+      if (tx.treasuryId) db.treasury = db.treasury.filter(x => x.id !== tx.treasuryId);
+      db.workerTx = (db.workerTx || []).filter(t => t.id !== txId);
+      saveDB(); openWorkerStatement(tx.workerId);
+    }
+
+    function openWorkerStatement(workerId) {
+      const w = (db.workers || []).find(x => x.id === workerId);
+      if (!w) return;
+      const st = getWorkerOpenStats(workerId);
+      const net = (Number(w.weeklyWage) || 0) - st.advance - st.deduct;
+      const txs = [...(db.workerTx || []).filter(t => t.workerId === workerId)].sort((a, b) => b.date.localeCompare(a.date));
+      const rows = txs.map(t => {
+        const lbl = t.kind === 'advance' ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">سلفة</span>'
+          : (t.kind === 'deduct' ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">خصم</span>'
+          : '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">صرف قبض</span>');
+        const status = t.kind === 'payout' ? 'مُصرف' : (t.settled ? 'تمت تسويته' : '<b class="text-rose-600">معلق</b>');
+        const delBtn = canEditOrDelete() ? `<button onclick="deleteWorkerTx('${t.id}')" class="no-print no-capture text-rose-500 hover:text-rose-700"><i class="fa-solid fa-trash"></i></button>` : '-';
+        return `<tr><td class="p-2 border">${t.date}</td><td class="p-2 border">${lbl}</td><td class="p-2 border font-bold">${fmt(t.amount)} ج.م</td><td class="p-2 border">${t.note || '-'}</td><td class="p-2 border text-center">${status}</td><td class="no-print no-capture p-2 border text-center">${delBtn}</td></tr>`;
+      }).join('');
+      openModal(`كشف حساب العامل: ${w.name}`, `
+        <div class="space-y-4 text-sm">
+          <div id="worker-capture-area" class="bg-white p-5 rounded-2xl border-2 border-amber-500/40 space-y-4">
+            <div class="flex items-center justify-between bg-zinc-950 text-white p-4 rounded-xl border border-amber-500/40">
+              <div><h4 class="font-extrabold text-base text-amber-400">شركة الماجيك لصناعة البلاستيك</h4><p class="text-xs text-zinc-300 mt-0.5">كشف حساب عامل: <b class="text-white">${w.name}</b> ${w.role ? `(${w.role})` : ''}</p><p class="text-[11px] text-zinc-400">التاريخ: ${todayISO()}</p></div>
+              <img src="LOGO.PNG" alt="AL-MAGIC" class="h-12 w-auto object-contain rounded bg-black p-1" onerror="this.style.display='none'" />
+            </div>
+            <div class="grid grid-cols-4 gap-2 text-center text-xs">
+              <div class="bg-zinc-100 border p-2.5 rounded-xl"><p>الأساسي الأسبوعي</p><p class="font-extrabold mt-0.5">${fmt(w.weeklyWage)}</p></div>
+              <div class="bg-amber-50 border border-amber-200 p-2.5 rounded-xl"><p class="text-amber-900">سلف معلقة</p><p class="font-extrabold text-amber-900 mt-0.5">${fmt(st.advance)}</p></div>
+              <div class="bg-rose-50 border border-rose-200 p-2.5 rounded-xl"><p class="text-rose-700">خصومات معلقة</p><p class="font-extrabold text-rose-700 mt-0.5">${fmt(st.deduct)}</p></div>
+              <div class="bg-zinc-950 text-emerald-400 border border-emerald-500/40 p-2.5 rounded-xl"><p class="text-zinc-300">الصافي الحالي</p><p class="font-extrabold mt-0.5">${fmt(net)}</p></div>
+            </div>
+            <div class="overflow-x-auto"><table class="w-full text-right text-xs border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">التاريخ</th><th class="p-2 border border-zinc-800">النوع</th><th class="p-2 border border-zinc-800">المبلغ</th><th class="p-2 border border-zinc-800">البيان</th><th class="p-2 border border-zinc-800 text-center">الحالة</th><th class="no-print no-capture p-2 border border-zinc-800 text-center">حذف</th></tr></thead><tbody>${rows || '<tr><td colspan="6" class="p-6 text-center text-zinc-400">لا توجد حركات مسجلة</td></tr>'}</tbody></table></div>
+          </div>
+          <div class="no-print flex flex-wrap justify-end gap-2">
+            <button onclick="sendDocImageWhatsApp('worker-capture-area','كشف_عامل','${w.name.replace(/'/g,'')}','${w.phone || ''}',this)" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5"><i class="fa-brands fa-whatsapp text-sm"></i> إرسال كصورة واتساب</button>
+            <button onclick="window.print()" class="px-4 py-2 bg-zinc-950 text-amber-400 rounded-xl text-xs font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة</button>
+          </div>
+        </div>`, 'max-w-3xl');
     }
 
     function getTreasuryTotals() {
@@ -1581,36 +1856,6 @@
             <div><p class="text-zinc-400">اتصالات كاش</p><p class="text-sm font-extrabold text-emerald-400 mt-0.5">${fmt(etNet)} ج.م</p></div>
             <div class="border-r border-zinc-800"><p class="text-zinc-300 font-bold">إجمالي السيولة</p><p class="text-base font-extrabold gold-text mt-0.5">${fmt(totalTreasury)} ج.م</p></div>
           </div>
-
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-            <div class="border rounded-xl overflow-hidden">
-              <div class="bg-zinc-950 text-amber-400 p-2.5 font-bold flex justify-between"><span>تفصيل أرصدة العملاء</span><span>${fmt(custTotal)} ج.م</span></div>
-              <table class="w-full text-right"><tbody>${db.customers.length ? db.customers.map(c=>`<tr class="border-b"><td class="p-2 font-semibold">${c.name}</td><td class="p-2 text-left font-bold ${Number(c.balance)>0?'text-rose-600':'text-emerald-600'}">${fmt(c.balance)} ج.م</td></tr>`).join('') : '<tr><td class="p-3 text-center text-zinc-400">لا يوجد</td></tr>'}</tbody></table>
-            </div>
-            <div class="border rounded-xl overflow-hidden">
-              <div class="bg-zinc-950 text-amber-400 p-2.5 font-bold flex justify-between"><span>تفصيل عملاء المصنعية</span><span>${fmt(mfgTotal)} ج.م</span></div>
-              <table class="w-full text-right"><tbody>${db.manufacturing.length ? db.manufacturing.map(c=>`<tr class="border-b"><td class="p-2 font-semibold">${c.name}</td><td class="p-2 text-left font-bold ${Number(c.balance)>0?'text-rose-600':'text-emerald-600'}">${fmt(c.balance)} ج.م</td></tr>`).join('') : '<tr><td class="p-3 text-center text-zinc-400">لا يوجد</td></tr>'}</tbody></table>
-            </div>
-            <div class="border rounded-xl overflow-hidden">
-              <div class="bg-zinc-950 text-amber-400 p-2.5 font-bold flex justify-between"><span>تفصيل أرصدة الشركاء (عليهم)</span><span>${fmt(partTotal)} ج.م</span></div>
-              <table class="w-full text-right"><tbody>${(db.partners||[]).length ? (db.partners||[]).map(c=>`<tr class="border-b"><td class="p-2 font-semibold">${c.name}</td><td class="p-2 text-left font-bold text-amber-800">${fmt(c.balance)} ج.م</td></tr>`).join('') : '<tr><td class="p-3 text-center text-zinc-400">لا يوجد</td></tr>'}</tbody></table>
-            </div>
-            <div class="border rounded-xl overflow-hidden">
-              <div class="bg-zinc-950 text-amber-400 p-2.5 font-bold flex justify-between"><span>تفصيل أرصدة الموردين (علينا)</span><span>${fmt(suppTotal)} ج.م</span></div>
-              <table class="w-full text-right"><tbody>${db.suppliers.length ? db.suppliers.map(c=>`<tr class="border-b"><td class="p-2 font-semibold">${c.name}</td><td class="p-2 text-left font-bold text-rose-600">${fmt(c.balance)} ج.م</td></tr>`).join('') : '<tr><td class="p-3 text-center text-zinc-400">لا يوجد</td></tr>'}</tbody></table>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-            <div class="border rounded-xl overflow-hidden">
-              <div class="bg-zinc-950 text-amber-400 p-2.5 font-bold flex justify-between"><span>جرد المخزن (المنتجات التامة)</span><span>${fmt(invTotal)} ج.م</span></div>
-              <table class="w-full text-right"><tbody>${db.inventory.length ? db.inventory.map(i=>`<tr class="border-b"><td class="p-2 font-semibold">${i.name}</td><td class="p-2">${fmt(i.qty)} ${i.unit||''}</td><td class="p-2 text-left font-bold">${fmt(Number(i.qty)*Number(i.price))} ج.م</td></tr>`).join('') : '<tr><td class="p-3 text-center text-zinc-400">لا يوجد</td></tr>'}</tbody></table>
-            </div>
-            <div class="border rounded-xl overflow-hidden">
-              <div class="bg-zinc-950 text-amber-400 p-2.5 font-bold flex justify-between"><span>جرد الخامات</span><span>${fmt(matTotal)} ج.م</span></div>
-              <table class="w-full text-right"><tbody>${db.materials.length ? db.materials.map(m=>`<tr class="border-b"><td class="p-2 font-semibold">${m.name}</td><td class="p-2">${fmt(m.qty)} ${m.unit||''}</td><td class="p-2 text-left font-bold">${fmt(Number(m.qty)*Number(m.price))} ج.م</td></tr>`).join('') : '<tr><td class="p-3 text-center text-zinc-400">لا يوجد</td></tr>'}</tbody></table>
-            </div>
-          </div>
         </div>`;
     }
 
@@ -1668,6 +1913,7 @@
       else if (rep === 'manufacturing') el.innerHTML = `<h3 class="font-bold mb-3">أرصدة عملاء المصنعية</h3><table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">العميل</th><th class="p-2 border">الهاتف</th><th class="p-2 border">الرصيد</th></tr></thead><tbody>${db.manufacturing.map(c=>`<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border">${c.phone||'-'}</td><td class="p-2 border">${fmt(c.balance)} ج.م</td></tr>`).join('')}</tbody></table>`;
       else if (rep === 'suppliers') el.innerHTML = `<h3 class="font-bold mb-3">أرصدة الموردين</h3><table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">المورد</th><th class="p-2 border">الهاتف</th><th class="p-2 border">المستحق</th></tr></thead><tbody>${db.suppliers.map(c=>`<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border">${c.phone||'-'}</td><td class="p-2 border">${fmt(c.balance)} ج.م</td></tr>`).join('')}</tbody></table>`;
       else if (rep === 'partners') el.innerHTML = `<h3 class="font-bold mb-3">أرصدة الشركاء (جاري الشريك)</h3><table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">الشريك</th><th class="p-2 border">الهاتف</th><th class="p-2 border">الرصيد (عليه للمصنع)</th></tr></thead><tbody>${(db.partners||[]).map(c=>`<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border">${c.phone||'-'}</td><td class="p-2 border">${fmt(c.balance)} ج.م</td></tr>`).join('')}</tbody></table>`;
+      else if (rep === 'workers') el.innerHTML = `<h3 class="font-bold mb-3">تقرير العمال والقبض الأسبوعي</h3><table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">العامل</th><th class="p-2 border">الوظيفة</th><th class="p-2 border">الأساسي</th><th class="p-2 border">السلف</th><th class="p-2 border">الخصومات</th><th class="p-2 border">الصافي</th></tr></thead><tbody>${(db.workers||[]).map(w=>{const st=getWorkerOpenStats(w.id);return `<tr><td class="p-2 border font-bold">${w.name}</td><td class="p-2 border">${w.role||'-'}</td><td class="p-2 border">${fmt(w.weeklyWage)}</td><td class="p-2 border text-amber-700">${fmt(st.advance)}</td><td class="p-2 border text-rose-600">${fmt(st.deduct)}</td><td class="p-2 border font-bold text-emerald-700">${fmt((Number(w.weeklyWage)||0)-st.advance-st.deduct)} ج.م</td></tr>`;}).join('')}</tbody></table>`;
       else if (rep === 'stock') el.innerHTML = `<h3 class="font-bold mb-3">جرد المخزن والخامات</h3><p class="text-sm font-bold mb-2">المنتجات: ${db.inventory.length} | الخامات: ${db.materials.length}</p>`;
       else if (rep === 'treasury') { const t = getTreasuryTotals(); el.innerHTML = `<h3 class="font-bold mb-3">تقرير الخزينة</h3><p>إجمالي السيولة: <b>${fmt(t.cashNet+t.vfNet+t.etNet)} ج.م</b></p>`; }
       else if (rep === 'sales') el.innerHTML = `<h3 class="font-bold mb-3">تقرير المبيعات</h3><p>إجمالي الفواتير: <b>${db.invoices.length}</b></p>`;
@@ -1678,7 +1924,13 @@
     function triggerImportBackup() { if (!requirePassword('استيراد نسخة احتياطية')) return; document.getElementById('import-backup-input').value = ''; document.getElementById('import-backup-input').click(); }
     function importBackup(e) { const file = e.target.files[0]; if (!file) return; const r = new FileReader(); r.onload = () => { try { db = { ...emptyDB(), ...JSON.parse(r.result) }; saveDB(); alert('تم الاستيراد بنجاح!'); } catch (err) { alert('ملف غير صالح.'); } }; r.readAsText(file); }
     function clearAllData() { if (!requirePassword('مسح جميع البيانات')) return; if (!confirm('تحذير: سيتم مسح جميع البيانات نهائياً.')) return; db = emptyDB(); saveDB(); }
-    function refreshCurrentViews() { renderDashboard(); renderCustomers(); renderManufacturing(); renderSuppliers(); renderPartners(); renderInventory(); renderMaterials(); renderProduction(); renderTreasury(); renderInvoices(); renderPurchases(); renderAudit(); renderReport(currentReport); renderUsers(); }
+    function refreshCurrentViews() { renderDashboard(); renderCustomers(); renderManufacturing(); renderSuppliers(); renderPartners(); renderWorkers(); renderInventory(); renderMaterials(); renderProduction(); renderTreasury(); renderInvoices(); renderPurchases(); renderAudit(); renderReport(currentReport); renderUsers(); }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
 
     refreshCurrentViews();
     lockApp('البرنامج مقفل — أدخل كلمة المرور الخاصة بك للدخول');
