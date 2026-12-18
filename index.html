@@ -1306,15 +1306,40 @@
       saveDB(); openStatementModal(tx.partyType, tx.partyId);
     }
 
+    // ==================== FIXED-WIDTH WHATSAPP IMAGE EXPORT ====================
     async function sendDocImageWhatsApp(areaId, docTitle, partyName, partyPhone, btnEl) {
       const card = document.getElementById(areaId);
       if (!card) return;
       const origHTML = btnEl ? btnEl.innerHTML : '';
       if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري تجهيز الصورة...'; }
-      const noCaptureEls = card.querySelectorAll('.no-capture');
-      noCaptureEls.forEach(el => el.style.display = 'none');
+
+      const wrapper = document.createElement('div');
+      wrapper.style.position = 'fixed';
+      wrapper.style.left = '-9999px';
+      wrapper.style.top = '0';
+      wrapper.style.width = '780px';
+      wrapper.style.backgroundColor = '#ffffff';
+      wrapper.style.padding = '16px';
+      wrapper.style.direction = 'rtl';
+      wrapper.style.zIndex = '-1';
+
+      const clone = card.cloneNode(true);
+      clone.style.width = '100%';
+      clone.style.maxWidth = 'none';
+      clone.querySelectorAll('.no-capture').forEach(el => el.remove());
+      clone.querySelectorAll('.overflow-x-auto').forEach(el => { el.style.overflow = 'visible'; });
+      wrapper.appendChild(clone);
+      document.body.appendChild(wrapper);
+
       try {
-        const canvas = await html2canvas(card, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+        const canvas = await html2canvas(wrapper, {
+          scale: 2,
+          width: 780,
+          windowWidth: 780,
+          backgroundColor: '#ffffff',
+          useCORS: true,
+          logging: false
+        });
         const fileName = `${docTitle}_${partyName.replace(/\s+/g, '_')}_${todayISO()}.png`;
         canvas.toBlob(async (blob) => {
           if (!blob) { alert('حدث خطأ أثناء إنشاء الصورة.'); return; }
@@ -1336,7 +1361,7 @@
           if (phone) window.open(`https://wa.me/${phone}`, '_blank');
         }, 'image/png');
       } catch (err) { alert('تعذر إنشاء الصورة.'); }
-      finally { noCaptureEls.forEach(el => el.style.display = ''); if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHTML; } }
+      finally { wrapper.remove(); if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHTML; } }
     }
 
     async function sendStatementImageWhatsApp(type, partyId, btnEl) {
@@ -1859,13 +1884,40 @@
         </div>`;
     }
 
+    // ==================== FIXED-WIDTH AUDIT PDF EXPORT ====================
     async function sendAuditPdfWhatsApp(btnEl) {
       const el = document.getElementById('audit-content');
       if (!el) return;
       const origHTML = btnEl ? btnEl.innerHTML : '';
       if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري إنشاء PDF...'; }
+
+      const wrapper = document.createElement('div');
+      wrapper.style.position = 'fixed';
+      wrapper.style.left = '-9999px';
+      wrapper.style.top = '0';
+      wrapper.style.width = '900px';
+      wrapper.style.backgroundColor = '#ffffff';
+      wrapper.style.padding = '20px';
+      wrapper.style.direction = 'rtl';
+      wrapper.style.zIndex = '-1';
+
+      const clone = el.cloneNode(true);
+      clone.style.width = '100%';
+      clone.style.maxWidth = 'none';
+      clone.querySelectorAll('.no-capture, .no-print').forEach(node => node.remove());
+      clone.querySelectorAll('.overflow-x-auto').forEach(node => { node.style.overflow = 'visible'; });
+      wrapper.appendChild(clone);
+      document.body.appendChild(wrapper);
+
       try {
-        const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+        const canvas = await html2canvas(wrapper, {
+          scale: 2,
+          width: 900,
+          windowWidth: 900,
+          backgroundColor: '#ffffff',
+          useCORS: true,
+          logging: false
+        });
         const imgData = canvas.toDataURL('image/png');
         const { jsPDF } = window.jspdf;
         const pdf = new jsPDF('p', 'mm', 'a4');
@@ -1901,6 +1953,7 @@
       } catch (err) {
         alert('تعذر إنشاء ملف PDF، تأكد من الاتصال بالإنترنت لتحميل المكتبة.');
       } finally {
+        wrapper.remove();
         if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHTML; }
       }
     }
