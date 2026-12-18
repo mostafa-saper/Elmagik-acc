@@ -803,7 +803,7 @@
       treasury: ['يومية الخزينة', 'متابعة النقدية (كاش)، فودافون كاش، واتصالات كاش'],
       invoices: ['فواتير المبيعات', 'إنشاء فواتير مربوطة تلقائياً بالمخزن والعملاء والخزينة (مع بيع نقدي سريع)'],
       purchases: ['فواتير المشتريات (خامات)', 'تضيف الكمية للخامات والمبلغ للموردين وتُسجل بالخزينة'],
-      audit: ['الجرد الشامل وصافي المركز المالي', 'مقارنة صافي المركز المالي من بداية المدة لنهاية المدة والفرق بينهم'],
+      audit: ['الجرد الشامل وصافي المركز المالي', 'مقارنة صافي المركز المالي وتفاصيل العملاء والموردين والمخزن والخامات والخزينة'],
       reports: ['التقارير الشاملة', 'تقارير جاهزة للعرض والطباعة'],
       users: ['المستخدمين والصلاحيات', 'إنشاء حسابات وكلمات مرور للموظفين وتحديد الأقسام المسموحة لكل مستخدم']
     };
@@ -1837,7 +1837,7 @@
         .reduce((s, t) => s + (t.kind === 'debt' ? Number(t.amount)||0 : -(Number(t.amount)||0)), 0);
 
       const netChange = (periodIn - periodOut) + (debitPartyChange + periodSalesRem) - (suppChange + periodPurRem);
-      const netPositionStart = netPositionEnd - netChange;
+      const netPositionStart = from ? (netPositionEnd - netChange) : 0;
       const diff = netPositionEnd - netPositionStart;
       const diffColor = diff > 0 ? 'text-emerald-400' : (diff < 0 ? 'text-rose-400' : 'text-amber-300');
       const diffSign = diff > 0 ? '+' : '';
@@ -1849,7 +1849,7 @@
           <div class="flex items-center justify-between bg-zinc-950 text-white p-5 rounded-xl border border-amber-500/40">
             <div>
               <h3 class="text-xl font-extrabold text-amber-400">شركة الماجيك لصناعة البلاستيك</h3>
-              <p class="text-xs text-zinc-300 mt-1">تقرير صافي المركز المالي (مقارنة بداية المدة ونهاية المدة)</p>
+              <p class="text-xs text-zinc-300 mt-1">تقرير صافي المركز المالي وتفاصيل الجرد الشامل</p>
               <p class="text-[11px] text-amber-300/80 mt-0.5">${periodLabel} — تاريخ الطباعة: ${todayISO()}</p>
             </div>
             <img src="LOGO.PNG" alt="AL-MAGIC" class="h-14 w-auto object-contain rounded bg-black p-1" onerror="this.style.display='none'" />
@@ -1859,7 +1859,7 @@
             <div class="bg-zinc-50 rounded-2xl p-5 border-2 border-zinc-200">
               <p class="text-xs text-zinc-500 font-bold">صافي المركز المالي (بداية المدة)</p>
               <p class="text-2xl font-extrabold text-zinc-900 mt-2">${fmt(netPositionStart)} ج.م</p>
-              <p class="text-[11px] text-zinc-400 mt-1">${from || 'بداية النشاط'}</p>
+              <p class="text-[11px] text-zinc-400 mt-1">${from || 'بداية النشاط (صفر)'}</p>
             </div>
             <div class="bg-zinc-50 rounded-2xl p-5 border-2 border-amber-500/40">
               <p class="text-xs text-amber-900 font-bold">صافي المركز المالي (نهاية المدة)</p>
@@ -1871,6 +1871,15 @@
               <p class="text-2xl font-extrabold mt-2 ${diffColor}">${diffSign}${fmt(diff)} ج.م</p>
               <p class="text-[11px] text-zinc-400 mt-1">${diff > 0 ? 'زيادة في صافي المركز المالي' : (diff < 0 ? 'انخفاض في صافي المركز المالي' : 'لا يوجد تغير')}</p>
             </div>
+          </div>
+
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-center text-xs">
+            <div class="bg-zinc-50 border gold-border p-3 rounded-xl"><p class="text-zinc-500 font-bold">العملاء (لنا)</p><p class="text-sm font-extrabold text-zinc-900 mt-1">${fmt(custTotal)} ج.م</p></div>
+            <div class="bg-zinc-50 border gold-border p-3 rounded-xl"><p class="text-zinc-500 font-bold">عملاء المصنعية</p><p class="text-sm font-extrabold text-zinc-900 mt-1">${fmt(mfgTotal)} ج.م</p></div>
+            <div class="bg-zinc-50 border gold-border p-3 rounded-xl"><p class="text-zinc-500 font-bold">الشركاء (عليهم)</p><p class="text-sm font-extrabold text-zinc-900 mt-1">${fmt(partTotal)} ج.م</p></div>
+            <div class="bg-zinc-50 border gold-border p-3 rounded-xl"><p class="text-zinc-500 font-bold">المخزن (منتجات)</p><p class="text-sm font-extrabold text-emerald-700 mt-1">${fmt(invTotal)} ج.م</p></div>
+            <div class="bg-zinc-50 border gold-border p-3 rounded-xl"><p class="text-zinc-500 font-bold">الخامات</p><p class="text-sm font-extrabold text-amber-800 mt-1">${fmt(matTotal)} ج.م</p></div>
+            <div class="bg-rose-50 border border-rose-200 p-3 rounded-xl"><p class="text-rose-700 font-bold">الموردين (علينا)</p><p class="text-sm font-extrabold text-rose-700 mt-1">${fmt(suppTotal)} ج.م</p></div>
           </div>
 
           <div class="bg-zinc-950 text-white p-4 rounded-xl border border-amber-500/40 grid grid-cols-1 sm:grid-cols-4 gap-3 text-center text-xs">
