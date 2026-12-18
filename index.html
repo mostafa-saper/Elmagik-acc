@@ -1844,6 +1844,21 @@
 
       const periodLabel = (from || to) ? `الفترة من ${from || 'البداية'} إلى ${to || 'اليوم'}` : 'كل المدة حتى تاريخه';
 
+      const buildPartyRows = (arr) => {
+        if (!arr || arr.length === 0) return `<tr><td colspan="2" class="p-2 text-center text-zinc-400">لا توجد بيانات</td></tr>`;
+        return arr.map(x => `<tr class="border-b border-zinc-100"><td class="p-2 font-semibold text-zinc-800">${x.name}</td><td class="p-2 font-bold text-left ${Number(x.balance)>0?'text-zinc-900':'text-zinc-400'}">${fmt(x.balance)} ج.م</td></tr>`).join('');
+      };
+
+      const buildStockRows = (arr) => {
+        if (!arr || arr.length === 0) return `<tr><td colspan="4" class="p-2 text-center text-zinc-400">لا توجد أصناف</td></tr>`;
+        return arr.map(x => `<tr class="border-b border-zinc-100">
+          <td class="p-2 font-semibold text-zinc-800">${x.name}</td>
+          <td class="p-2 text-center">${fmt(x.qty)} ${x.unit||''}</td>
+          <td class="p-2 text-center">${fmt(x.price)}</td>
+          <td class="p-2 font-bold text-left">${fmt(Number(x.qty)*Number(x.price))} ج.م</td>
+        </tr>`).join('');
+      };
+
       document.getElementById('audit-content').innerHTML = `
         <div class="bg-white rounded-2xl p-6 border-2 border-amber-500/40 shadow-sm space-y-6">
           <div class="flex items-center justify-between bg-zinc-950 text-white p-5 rounded-xl border border-amber-500/40">
@@ -1873,20 +1888,47 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-center text-xs">
-            <div class="bg-zinc-50 border gold-border p-3 rounded-xl"><p class="text-zinc-500 font-bold">العملاء (لنا)</p><p class="text-sm font-extrabold text-zinc-900 mt-1">${fmt(custTotal)} ج.م</p></div>
-            <div class="bg-zinc-50 border gold-border p-3 rounded-xl"><p class="text-zinc-500 font-bold">عملاء المصنعية</p><p class="text-sm font-extrabold text-zinc-900 mt-1">${fmt(mfgTotal)} ج.م</p></div>
-            <div class="bg-zinc-50 border gold-border p-3 rounded-xl"><p class="text-zinc-500 font-bold">الشركاء (عليهم)</p><p class="text-sm font-extrabold text-zinc-900 mt-1">${fmt(partTotal)} ج.م</p></div>
-            <div class="bg-zinc-50 border gold-border p-3 rounded-xl"><p class="text-zinc-500 font-bold">المخزن (منتجات)</p><p class="text-sm font-extrabold text-emerald-700 mt-1">${fmt(invTotal)} ج.م</p></div>
-            <div class="bg-zinc-50 border gold-border p-3 rounded-xl"><p class="text-zinc-500 font-bold">الخامات</p><p class="text-sm font-extrabold text-amber-800 mt-1">${fmt(matTotal)} ج.م</p></div>
-            <div class="bg-rose-50 border border-rose-200 p-3 rounded-xl"><p class="text-rose-700 font-bold">الموردين (علينا)</p><p class="text-sm font-extrabold text-rose-700 mt-1">${fmt(suppTotal)} ج.م</p></div>
-          </div>
-
           <div class="bg-zinc-950 text-white p-4 rounded-xl border border-amber-500/40 grid grid-cols-1 sm:grid-cols-4 gap-3 text-center text-xs">
             <div><p class="text-zinc-400">الخزينة (كاش)</p><p class="text-sm font-extrabold text-amber-400 mt-0.5">${fmt(cashNet)} ج.م</p></div>
             <div><p class="text-zinc-400">فودافون كاش</p><p class="text-sm font-extrabold text-rose-400 mt-0.5">${fmt(vfNet)} ج.م</p></div>
             <div><p class="text-zinc-400">اتصالات كاش</p><p class="text-sm font-extrabold text-emerald-400 mt-0.5">${fmt(etNet)} ج.م</p></div>
             <div class="border-r border-zinc-800"><p class="text-zinc-300 font-bold">إجمالي السيولة</p><p class="text-base font-extrabold gold-text mt-0.5">${fmt(totalTreasury)} ج.م</p></div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div class="border gold-border rounded-xl overflow-hidden">
+              <div class="bg-zinc-950 text-amber-400 px-3 py-2 font-bold flex justify-between"><span>تفاصيل العملاء (لنا)</span><span>${fmt(custTotal)} ج.م</span></div>
+              <table class="w-full text-right"><tbody>${buildPartyRows(db.customers)}</tbody></table>
+            </div>
+            <div class="border gold-border rounded-xl overflow-hidden">
+              <div class="bg-zinc-950 text-amber-400 px-3 py-2 font-bold flex justify-between"><span>تفاصيل الموردين (علينا)</span><span class="text-rose-400">${fmt(suppTotal)} ج.م</span></div>
+              <table class="w-full text-right"><tbody>${buildPartyRows(db.suppliers)}</tbody></table>
+            </div>
+            <div class="border gold-border rounded-xl overflow-hidden">
+              <div class="bg-zinc-950 text-amber-400 px-3 py-2 font-bold flex justify-between"><span>عملاء المصنعية</span><span>${fmt(mfgTotal)} ج.م</span></div>
+              <table class="w-full text-right"><tbody>${buildPartyRows(db.manufacturing)}</tbody></table>
+            </div>
+            <div class="border gold-border rounded-xl overflow-hidden">
+              <div class="bg-zinc-950 text-amber-400 px-3 py-2 font-bold flex justify-between"><span>الشركاء (عليهم)</span><span>${fmt(partTotal)} ج.م</span></div>
+              <table class="w-full text-right"><tbody>${buildPartyRows(db.partners)}</tbody></table>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 text-xs">
+            <div class="border gold-border rounded-xl overflow-hidden">
+              <div class="bg-zinc-950 text-emerald-400 px-3 py-2 font-bold flex justify-between"><span>تفاصيل المخزن (المنتجات التامة)</span><span>${fmt(invTotal)} ج.م</span></div>
+              <table class="w-full text-right">
+                <thead class="bg-zinc-100 text-zinc-700"><tr><th class="p-2">الصنف</th><th class="p-2 text-center">الكمية</th><th class="p-2 text-center">السعر</th><th class="p-2 text-left">الإجمالي</th></tr></thead>
+                <tbody>${buildStockRows(db.inventory)}</tbody>
+              </table>
+            </div>
+            <div class="border gold-border rounded-xl overflow-hidden">
+              <div class="bg-zinc-950 text-amber-400 px-3 py-2 font-bold flex justify-between"><span>تفاصيل الخامات</span><span>${fmt(matTotal)} ج.م</span></div>
+              <table class="w-full text-right">
+                <thead class="bg-zinc-100 text-zinc-700"><tr><th class="p-2">الخامة</th><th class="p-2 text-center">الكمية / الوزن</th><th class="p-2 text-center">السعر</th><th class="p-2 text-left">الإجمالي</th></tr></thead>
+                <tbody>${buildStockRows(db.materials)}</tbody>
+              </table>
+            </div>
           </div>
         </div>`;
     }
