@@ -240,7 +240,7 @@
                   <th class="p-3 font-bold">#</th>
                   <th class="p-3 font-bold">اسم عميل المصنعية</th>
                   <th class="p-3 font-bold">رقم الهاتف</th>
-                  <th class="p-3 font-bold">الرصيد (عليه)</th>
+                  <th class="p-3 font-bold">صافي الرصيد (دخول − خروج)</th>
                   <th class="p-3 font-bold">ملاحظات</th>
                   <th class="p-3 font-bold text-center">إجراءات وكشف حساب</th>
                 </tr>
@@ -793,7 +793,7 @@
     const sectionTitles = {
       dashboard: ['لوحة التحكم', 'نظرة عامة على أرصدة شركة الماجيك لصناعة البلاستيك'],
       customers: ['إدارة العملاء', 'إضافة، تسجيل دفعات، وعرض كشف حساب كل عميل'],
-      manufacturing: ['عملاء المصنعية', 'إدارة حسابات التشغيل للغير (أوزان/كميات، سعر المصنعية، التحصيل، وكشف الحساب)'],
+      manufacturing: ['عملاء المصنعية', 'تسجيل دخول وخروج الفلوس فقط (بدون أوزان أو أسعار)'],
       suppliers: ['إدارة الموردين', 'إضافة، تسجيل سداد، وعرض كشف حساب كل مورد'],
       partners: ['الشركاء (جاري الشريك)', 'متابعة المبالغ اللي على الشريك، المسحوبات، السداد، وكشف الحساب'],
       workers: ['العمال والقبض الأسبوعي', 'إدارة الرواتب الأسبوعية، السُلف، الخصومات، وصرف القبض من الخزينة'],
@@ -1183,7 +1183,7 @@
       const { cashNet, vfNet, etNet } = getTreasuryTotals();
       const kpis = [
         { label: 'أرصدة العملاء', val: fmt(totalCustBal)+' ج.م', icon: 'fa-users', sub: `${db.customers.length} عميل` },
-        { label: 'أرصدة عملاء المصنعية', val: fmt(totalMfgBal)+' ج.م', icon: 'fa-industry', sub: `${db.manufacturing.length} عميل مصنعية` },
+        { label: 'صافي عملاء المصنعية', val: fmt(totalMfgBal)+' ج.م', icon: 'fa-industry', sub: `${db.manufacturing.length} عميل مصنعية` },
         { label: 'أرصدة الشركاء (عليهم)', val: fmt(totalPartBal)+' ج.م', icon: 'fa-handshake', sub: `${(db.partners||[]).length} شريك` },
         { label: 'أرصدة الموردين', val: fmt(totalSuppBal)+' ج.م', icon: 'fa-truck-field', sub: `${db.suppliers.length} مورد` },
         { label: 'قيمة المخزن والخامات', val: fmt(invVal+matVal)+' ج.م', icon: 'fa-boxes-stacked', sub: `${db.inventory.length} منتج | ${db.materials.length} خامة` },
@@ -1199,7 +1199,7 @@
 
     const partyMeta = {
       customers: { singular: 'عميل', label: 'العميل', isDebitSide: true, debtLabel: 'مديونية', payLabel: 'تحصيل' },
-      manufacturing: { singular: 'عميل مصنعية', label: 'عميل المصنعية', isDebitSide: true, debtLabel: 'مصنعية', payLabel: 'تحصيل' },
+      manufacturing: { singular: 'عميل مصنعية', label: 'عميل المصنعية', isDebitSide: true, debtLabel: 'دخول فلوس', payLabel: 'خروج فلوس' },
       suppliers: { singular: 'مورد', label: 'المورد', isDebitSide: false, debtLabel: 'مشتريات', payLabel: 'سداد' },
       partners: { singular: 'شريك', label: 'الشريك', isDebitSide: true, debtLabel: 'عليه / مسحوبات', payLabel: 'سداد للمصنع' }
     };
@@ -1214,7 +1214,20 @@
       const adminBtns = (id) => canEditOrDelete()
         ? `<button onclick="openPartyModal('${type}','${id}')" class="px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 text-xs font-bold"><i class="fa-solid fa-pen"></i></button><button onclick="deleteParty('${type}','${id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>`
         : '';
-      tbody.innerHTML = list.map((p, idx) => `<tr class="hover:bg-amber-50/40"><td class="p-3 text-zinc-500">${idx+1}</td><td class="p-3 font-bold text-zinc-900">${p.name}</td><td class="p-3 text-zinc-600" dir="ltr">${p.phone||'-'}</td><td class="p-3 font-bold ${Number(p.balance)>0?'text-rose-600':'text-emerald-600'}">${fmt(p.balance)} ج.م</td><td class="p-3 text-zinc-500 text-xs">${p.notes||'-'}</td><td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse"><button onclick="openPartyTxModal('${type}','${p.id}','payment')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold"><i class="fa-solid fa-hand-holding-dollar"></i> ${m.payLabel}</button><button onclick="openPartyTxModal('${type}','${p.id}','debt')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-400 hover:bg-zinc-800 text-xs font-bold"><i class="fa-solid fa-plus-circle"></i> ${m.debtLabel}</button><button onclick="openStatementModal('${type}','${p.id}')" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 hover:bg-amber-200 text-xs font-bold"><i class="fa-solid fa-file-lines"></i> كشف حساب</button>${adminBtns(p.id)}</td></tr>`).join('');
+
+      tbody.innerHTML = list.map((p, idx) => {
+        const actionBtns = type === 'manufacturing'
+          ? `<button onclick="openPartyTxModal('${type}','${p.id}','in')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold"><i class="fa-solid fa-arrow-down"></i> دخول فلوس</button>
+             <button onclick="openPartyTxModal('${type}','${p.id}','out')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold"><i class="fa-solid fa-arrow-up"></i> خروج فلوس</button>`
+          : `<button onclick="openPartyTxModal('${type}','${p.id}','payment')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold"><i class="fa-solid fa-hand-holding-dollar"></i> ${m.payLabel}</button>
+             <button onclick="openPartyTxModal('${type}','${p.id}','debt')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-400 hover:bg-zinc-800 text-xs font-bold"><i class="fa-solid fa-plus-circle"></i> ${m.debtLabel}</button>`;
+
+        const balClass = type === 'manufacturing'
+          ? (Number(p.balance) < 0 ? 'text-rose-600' : 'text-emerald-700')
+          : (Number(p.balance) > 0 ? 'text-rose-600' : 'text-emerald-600');
+
+        return `<tr class="hover:bg-amber-50/40"><td class="p-3 text-zinc-500">${idx+1}</td><td class="p-3 font-bold text-zinc-900">${p.name}</td><td class="p-3 text-zinc-600" dir="ltr">${p.phone||'-'}</td><td class="p-3 font-bold ${balClass}">${fmt(p.balance)} ج.م</td><td class="p-3 text-zinc-500 text-xs">${p.notes||'-'}</td><td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse">${actionBtns}<button onclick="openStatementModal('${type}','${p.id}')" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 hover:bg-amber-200 text-xs font-bold"><i class="fa-solid fa-file-lines"></i> كشف حساب</button>${adminBtns(p.id)}</td></tr>`;
+      }).join('');
     }
     const renderCustomers = () => renderParties('customers');
     const renderManufacturing = () => renderParties('manufacturing');
@@ -1225,7 +1238,10 @@
       if (id && !canEditOrDelete()) { alert('التعديل متاح للمدير العام فقط.'); return; }
       const m = partyMeta[type];
       const item = id ? (db[type]||[]).find(x => x.id === id) : { name: '', phone: '', balance: 0, notes: '' };
-      openModal(id ? `تعديل ${m.singular}` : `إضافة ${m.singular} جديد`, `<form onsubmit="saveParty(event, '${type}', '${id||''}')" class="space-y-4"><div><label class="block text-xs font-bold text-zinc-600 mb-1">الاسم *</label><input name="name" required value="${item.name}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div><div><label class="block text-xs font-bold text-zinc-600 mb-1">رقم الهاتف (لإرسال كشف الحساب والفواتير على واتساب)</label><input name="phone" value="${item.phone||''}" placeholder="01012345678" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div><div><label class="block text-xs font-bold text-zinc-600 mb-1">${m.isDebitSide?'الرصيد الافتتاحي / الحالي عليه (ج.م)':'الرصيد المستحق للمورد (ج.م)'}</label><input type="number" step="0.01" name="balance" value="${item.balance}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div><div><label class="block text-xs font-bold text-zinc-600 mb-1">ملاحظات</label><textarea name="notes" rows="2" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none">${item.notes||''}</textarea></div><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-zinc-700 text-sm font-semibold">إلغاء</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ</button></div></form>`);
+      const balLabel = type === 'manufacturing'
+        ? 'الرصيد الافتتاحي / الحالي (ج.م)'
+        : (m.isDebitSide ? 'الرصيد الافتتاحي / الحالي عليه (ج.م)' : 'الرصيد المستحق للمورد (ج.م)');
+      openModal(id ? `تعديل ${m.singular}` : `إضافة ${m.singular} جديد`, `<form onsubmit="saveParty(event, '${type}', '${id||''}')" class="space-y-4"><div><label class="block text-xs font-bold text-zinc-600 mb-1">الاسم *</label><input name="name" required value="${item.name}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div><div><label class="block text-xs font-bold text-zinc-600 mb-1">رقم الهاتف (لإرسال كشف الحساب والفواتير على واتساب)</label><input name="phone" value="${item.phone||''}" placeholder="01012345678" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div><div><label class="block text-xs font-bold text-zinc-600 mb-1">${balLabel}</label><input type="number" step="0.01" name="balance" value="${item.balance}" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none" /></div><div><label class="block text-xs font-bold text-zinc-600 mb-1">ملاحظات</label><textarea name="notes" rows="2" class="w-full px-3 py-2 border border-zinc-300 rounded-xl text-sm outline-none">${item.notes||''}</textarea></div><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-zinc-700 text-sm font-semibold">إلغاء</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ</button></div></form>`);
     }
 
     function saveParty(e, type, id) {
@@ -1247,23 +1263,38 @@
       saveDB();
     }
 
-    function calcMfgAmount() {
-      const qty = Number(document.getElementById('mfg-qty')?.value)||0;
-      const rate = Number(document.getElementById('mfg-rate')?.value)||0;
-      const amtEl = document.getElementById('tx-amount-input');
-      if (qty > 0 && rate > 0 && amtEl) amtEl.value = (qty * rate).toFixed(2);
-    }
-
     function openPartyTxModal(type, partyId, kind) {
       const party = (db[type]||[]).find(p => p.id === partyId);
       if (!party) return;
+
+      if (type === 'manufacturing') {
+        const isIn = kind === 'in';
+        openModal(isIn ? `دخول فلوس — ${party.name}` : `خروج فلوس — ${party.name}`, `
+          <form onsubmit="savePartyTx(event, '${type}', '${partyId}', '${kind}')" class="space-y-4">
+            <div class="bg-zinc-50 p-3 rounded-xl text-xs flex justify-between border gold-border"><span>الرصيد الحالي:</span><span class="font-bold">${fmt(party.balance)} ج.م</span></div>
+            <div class="grid grid-cols-2 gap-3">
+              <input type="date" name="date" required value="${todayISO()}" class="px-3 py-2 border rounded-xl text-sm" />
+              <input type="number" step="0.01" min="0.01" name="amount" required placeholder="المبلغ (ج.م)" class="px-3 py-2 border rounded-xl text-sm font-bold" />
+            </div>
+            <select name="wallet" class="w-full px-3 py-2 border rounded-xl text-sm">
+              <option value="cash">نقدياً (كاش)</option>
+              <option value="vodafone">فودافون كاش</option>
+              <option value="etisalat">اتصالات كاش</option>
+            </select>
+            <input name="note" required placeholder="${isIn ? 'بيان الدخول (مثال: دفعة مصنعية)' : 'بيان الخروج (مثال: صرف / تسوية)'}" class="w-full px-3 py-2 border rounded-xl text-sm" />
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm font-semibold">إلغاء</button>
+              <button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ الحركة</button>
+            </div>
+          </form>`);
+        return;
+      }
+
       const m = partyMeta[type];
       const isPay = kind === 'payment';
-      const isMfgDebt = (type === 'manufacturing' && kind === 'debt');
-      openModal(isPay ? `${m.payLabel} دفعة — ${party.name}` : (isMfgDebt ? `إضافة عملية مصنعية — ${party.name}` : `إضافة ${m.debtLabel} — ${party.name}`), `
+      openModal(isPay ? `${m.payLabel} دفعة — ${party.name}` : `إضافة ${m.debtLabel} — ${party.name}`, `
         <form onsubmit="savePartyTx(event, '${type}', '${partyId}', '${kind}')" class="space-y-4">
           <div class="bg-zinc-50 p-3 rounded-xl text-xs flex justify-between border gold-border"><span>الرصيد الحالي:</span><span class="font-bold">${fmt(party.balance)} ج.م</span></div>
-          ${isMfgDebt ? `<div class="bg-amber-50/70 p-3 rounded-xl border gold-border grid grid-cols-2 gap-2"><input type="number" step="0.01" id="mfg-qty" name="mfgQty" oninput="calcMfgAmount()" placeholder="الوزن/الكمية" class="px-2.5 py-1.5 border rounded-lg text-xs bg-white" /><input type="number" step="0.01" id="mfg-rate" name="mfgRate" oninput="calcMfgAmount()" placeholder="سعر المصنعية" class="px-2.5 py-1.5 border rounded-lg text-xs bg-white" /></div>` : ''}
           <div class="grid grid-cols-2 gap-3"><input type="date" name="date" required value="${todayISO()}" class="px-3 py-2 border rounded-xl text-sm" /><input type="number" step="0.01" min="0.01" id="tx-amount-input" name="amount" required placeholder="المبلغ (ج.م)" class="px-3 py-2 border rounded-xl text-sm" /></div>
           ${isPay ? `<select name="wallet" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="cash">نقدياً (كاش)</option><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option></select>` : ''}
           <input name="note" required placeholder="البيان / الوصف" class="w-full px-3 py-2 border rounded-xl text-sm" />
@@ -1278,11 +1309,19 @@
       const fd = new FormData(e.target);
       const date = fd.get('date');
       const amount = Number(fd.get('amount'))||0;
-      let note = fd.get('note').trim();
-      const mfgQty = Number(fd.get('mfgQty'))||0;
-      const mfgRate = Number(fd.get('mfgRate'))||0;
-      if (type === 'manufacturing' && kind === 'debt' && mfgQty > 0 && mfgRate > 0) note += ` (${mfgQty} × ${fmt(mfgRate)})`;
+      const note = fd.get('note').trim();
       const wallet = fd.get('wallet') || 'cash';
+
+      if (type === 'manufacturing') {
+        const isIn = kind === 'in';
+        party.balance = (Number(party.balance)||0) + (isIn ? amount : -amount);
+        const treasuryId = uid();
+        db.treasury.push({ id: treasuryId, date, wallet, type: isIn ? 'in' : 'out', amount, note: `${isIn ? 'دخول فلوس' : 'خروج فلوس'} مصنعية: ${party.name} (${note})` });
+        db.partyTx.push({ id: uid(), partyType: type, partyId, date, kind, amount, wallet, note, treasuryId });
+        saveDB(); closeModal();
+        return;
+      }
+
       const m = partyMeta[type];
       let treasuryId = null;
       if (kind === 'payment') {
@@ -1300,7 +1339,13 @@
       const tx = db.partyTx.find(x => x.id === txId);
       if (!tx) return;
       const party = (db[tx.partyType]||[]).find(p => p.id === tx.partyId);
-      if (party) party.balance = tx.kind === 'payment' ? (Number(party.balance)||0) + tx.amount : Math.max(0, (Number(party.balance)||0) - tx.amount);
+      if (party) {
+        if (tx.partyType === 'manufacturing') {
+          party.balance = (Number(party.balance)||0) + (tx.kind === 'in' ? -tx.amount : tx.amount);
+        } else {
+          party.balance = tx.kind === 'payment' ? (Number(party.balance)||0) + tx.amount : Math.max(0, (Number(party.balance)||0) - tx.amount);
+        }
+      }
       if (tx.treasuryId) db.treasury = db.treasury.filter(t => t.id !== tx.treasuryId);
       db.partyTx = db.partyTx.filter(x => x.id !== txId);
       saveDB(); openStatementModal(tx.partyType, tx.partyId);
@@ -1407,7 +1452,12 @@
       const party = (db[type]||[]).find(p => p.id === partyId);
       if (!party) return;
       const m = partyMeta[type];
-      const txs = db.partyTx.filter(x => x.partyType === type && x.partyId === partyId).map(x => ({ id: x.id, date: x.date, desc: x.note, debit: x.kind==='debt'?x.amount:0, credit: x.kind==='payment'?x.amount:0, source: 'manual', wallet: x.wallet }));
+      const isMfg = type === 'manufacturing';
+      const txs = db.partyTx.filter(x => x.partyType === type && x.partyId === partyId).map(x => {
+        const debit = isMfg ? (x.kind === 'in' ? x.amount : 0) : (x.kind === 'debt' ? x.amount : 0);
+        const credit = isMfg ? (x.kind === 'out' ? x.amount : 0) : (x.kind === 'payment' ? x.amount : 0);
+        return { id: x.id, date: x.date, desc: x.note, debit, credit, source: 'manual', wallet: x.wallet };
+      });
       if (type === 'customers') db.invoices.filter(inv => inv.customerId === partyId).forEach(inv => txs.push({ id: inv.id, date: inv.date, desc: `فاتورة مبيعات #${inv.number} (إجمالي: ${fmt(inv.total)} | مدفوع: ${fmt(inv.paid)})`, debit: inv.remaining, credit: 0, source: 'invoice' }));
       else if (type === 'suppliers') db.purchases.filter(p => p.supplierId === partyId).forEach(p => txs.push({ id: p.id, date: p.date, desc: `فاتورة مشتريات #${p.number} (إجمالي: ${fmt(p.total)} | مدفوع: ${fmt(p.paid)})`, debit: p.remaining, credit: 0, source: 'purchase' }));
       txs.sort((a, b) => a.date.localeCompare(b.date));
@@ -1420,6 +1470,15 @@
         const delBtn = (x.source === 'manual' && canEditOrDelete()) ? `<button onclick="deletePartyTx('${x.id}')" class="no-print text-rose-500 hover:text-rose-700"><i class="fa-solid fa-trash"></i></button>` : `<span class="text-[10px] text-zinc-400">${x.source==='manual'?'-':'فاتورة'}</span>`;
         return `<tr><td class="p-2 border">${x.date}</td><td class="p-2 border">${x.desc}${wBadge}</td><td class="p-2 border font-bold">${x.debit?fmt(x.debit):'-'}</td><td class="p-2 border text-emerald-700 font-bold">${x.credit?fmt(x.credit):'-'}</td><td class="p-2 border font-extrabold">${fmt(running)}</td><td class="no-print no-capture p-2 border text-center">${delBtn}</td></tr>`;
       }).join('');
+      const col1Lbl = isMfg ? 'دخول فلوس' : (m.isDebitSide ? 'إجمالي المديونيات / المسحوبات' : 'إجمالي المشتريات');
+      const col2Lbl = isMfg ? 'خروج فلوس' : (m.isDebitSide ? 'إجمالي المسدد' : 'إجمالي المدفوع');
+      const hdr1 = isMfg ? 'دخول (+)' : 'عليه/له';
+      const hdr2 = isMfg ? 'خروج (-)' : 'مدفوع';
+      const footerBtns = isMfg
+        ? `<button onclick="openPartyTxModal('${type}','${partyId}','in')" class="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold">+ دخول فلوس</button>
+           <button onclick="openPartyTxModal('${type}','${partyId}','out')" class="px-4 py-2 bg-rose-600 text-white rounded-xl text-xs font-bold">- خروج فلوس</button>`
+        : `<button onclick="openPartyTxModal('${type}','${partyId}','payment')" class="px-4 py-2 btn-gold rounded-xl text-xs font-bold">+ ${m.payLabel} دفعة</button>`;
+
       openModal(`كشف حساب ${m.label}: ${party.name}`, `
         <div class="space-y-4 text-sm">
           <div id="statement-capture-area" class="bg-white p-5 rounded-2xl border-2 border-amber-500/40 space-y-4">
@@ -1428,14 +1487,14 @@
               <img src="LOGO.PNG" alt="AL-MAGIC" class="h-12 w-auto object-contain rounded bg-black p-1" onerror="this.style.display='none'" />
             </div>
             <div class="grid grid-cols-3 gap-3 text-center">
-              <div class="bg-zinc-100 border p-3 rounded-xl"><p class="text-xs">${m.isDebitSide?'إجمالي المديونيات / المسحوبات':'إجمالي المشتريات'}</p><p class="font-extrabold mt-0.5">${fmt(totalDebit)} ج.م</p></div>
-              <div class="bg-emerald-50 border border-emerald-200 p-3 rounded-xl"><p class="text-xs text-emerald-700">${m.isDebitSide?'إجمالي المسدد':'إجمالي المدفوع'}</p><p class="font-extrabold text-emerald-900 mt-0.5">${fmt(totalCredit)} ج.م</p></div>
+              <div class="bg-zinc-100 border p-3 rounded-xl"><p class="text-xs">${col1Lbl}</p><p class="font-extrabold mt-0.5">${fmt(totalDebit)} ج.م</p></div>
+              <div class="bg-emerald-50 border border-emerald-200 p-3 rounded-xl"><p class="text-xs text-emerald-700">${col2Lbl}</p><p class="font-extrabold text-emerald-900 mt-0.5">${fmt(totalCredit)} ج.م</p></div>
               <div class="bg-zinc-950 text-amber-400 border border-amber-500/40 p-3 rounded-xl"><p class="text-xs text-zinc-300">الرصيد الحالي</p><p class="font-extrabold mt-0.5">${fmt(party.balance)} ج.م</p></div>
             </div>
-            <div class="overflow-x-auto"><table class="w-full text-right text-xs border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">التاريخ</th><th class="p-2 border border-zinc-800">البيان</th><th class="p-2 border border-zinc-800">عليه/له</th><th class="p-2 border border-zinc-800">مدفوع</th><th class="p-2 border border-zinc-800">الصافي</th><th class="no-print no-capture p-2 border border-zinc-800 text-center">حذف</th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="p-6 text-center text-zinc-400">لا توجد حركات</td></tr>'}</tbody></table></div>
+            <div class="overflow-x-auto"><table class="w-full text-right text-xs border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border border-zinc-800">التاريخ</th><th class="p-2 border border-zinc-800">البيان</th><th class="p-2 border border-zinc-800">${hdr1}</th><th class="p-2 border border-zinc-800">${hdr2}</th><th class="p-2 border border-zinc-800">الصافي</th><th class="no-print no-capture p-2 border border-zinc-800 text-center">حذف</th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="p-6 text-center text-zinc-400">لا توجد حركات</td></tr>'}</tbody></table></div>
           </div>
           <div class="no-print flex flex-wrap justify-end gap-2 pt-2">
-            <button onclick="openPartyTxModal('${type}','${partyId}','payment')" class="px-4 py-2 btn-gold rounded-xl text-xs font-bold">+ ${m.payLabel} دفعة</button>
+            ${footerBtns}
             <button onclick="sendStatementImageWhatsApp('${type}','${partyId}', this)" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5"><i class="fa-brands fa-whatsapp text-sm"></i> إرسال كصورة على واتساب</button>
             <button onclick="window.print()" class="px-4 py-2 bg-zinc-950 text-amber-400 rounded-xl text-xs font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة</button>
           </div>
@@ -1863,14 +1922,18 @@
       const periodPurRem = db.purchases.filter(p=>inRange(p.date)).reduce((s,p)=>s+(Number(p.remaining)||0),0);
 
       const debitPartyChange = db.partyTx
-        .filter(t => inRange(t.date) && (t.partyType === 'customers' || t.partyType === 'manufacturing' || t.partyType === 'partners'))
+        .filter(t => inRange(t.date) && (t.partyType === 'customers' || t.partyType === 'partners'))
         .reduce((s, t) => s + (t.kind === 'debt' ? Number(t.amount)||0 : -(Number(t.amount)||0)), 0);
+
+      const mfgChange = db.partyTx
+        .filter(t => inRange(t.date) && t.partyType === 'manufacturing')
+        .reduce((s, t) => s + (t.kind === 'in' ? Number(t.amount)||0 : -(Number(t.amount)||0)), 0);
 
       const suppChange = db.partyTx
         .filter(t => inRange(t.date) && t.partyType === 'suppliers')
         .reduce((s, t) => s + (t.kind === 'debt' ? Number(t.amount)||0 : -(Number(t.amount)||0)), 0);
 
-      const netChange = (periodIn - periodOut) + (debitPartyChange + periodSalesRem) - (suppChange + periodPurRem);
+      const netChange = (periodIn - periodOut) + (debitPartyChange + mfgChange + periodSalesRem) - (suppChange + periodPurRem);
       const netPositionStart = from ? (netPositionEnd - netChange) : 0;
       const diff = netPositionEnd - netPositionStart;
       const diffColor = diff > 0 ? 'text-emerald-400' : (diff < 0 ? 'text-rose-400' : 'text-amber-300');
@@ -1880,7 +1943,7 @@
 
       const buildPartyRows = (arr) => {
         if (!arr || arr.length === 0) return `<tr><td colspan="2" class="p-2 text-center text-zinc-400">لا توجد بيانات</td></tr>`;
-        return arr.map(x => `<tr class="border-b border-zinc-100"><td class="p-2 font-semibold text-zinc-800">${x.name}</td><td class="p-2 font-bold text-left ${Number(x.balance)>0?'text-zinc-900':'text-zinc-400'}">${fmt(x.balance)} ج.م</td></tr>`).join('');
+        return arr.map(x => `<tr class="border-b border-zinc-100"><td class="p-2 font-semibold text-zinc-800">${x.name}</td><td class="p-2 font-bold text-left ${Number(x.balance)!==0?'text-zinc-900':'text-zinc-400'}">${fmt(x.balance)} ج.م</td></tr>`).join('');
       };
 
       const buildStockRows = (arr) => {
@@ -1939,7 +2002,7 @@
               <table class="w-full text-right"><tbody>${buildPartyRows(db.suppliers)}</tbody></table>
             </div>
             <div class="border gold-border rounded-xl overflow-hidden">
-              <div class="bg-zinc-950 text-amber-400 px-3 py-2 font-bold flex justify-between"><span>عملاء المصنعية</span><span>${fmt(mfgTotal)} ج.م</span></div>
+              <div class="bg-zinc-950 text-amber-400 px-3 py-2 font-bold flex justify-between"><span>عملاء المصنعية (صافي نقدي)</span><span>${fmt(mfgTotal)} ج.م</span></div>
               <table class="w-full text-right"><tbody>${buildPartyRows(db.manufacturing)}</tbody></table>
             </div>
             <div class="border gold-border rounded-xl overflow-hidden">
@@ -2082,7 +2145,7 @@
       document.querySelectorAll('.rep-btn').forEach(btn => btn.className = btn.dataset.rep===rep ? 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold btn-gold' : 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700');
       const el = document.getElementById('report-content');
       if (rep === 'customers') el.innerHTML = `<h3 class="font-bold mb-3">أرصدة العملاء</h3><table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">العميل</th><th class="p-2 border">الهاتف</th><th class="p-2 border">الرصيد</th></tr></thead><tbody>${db.customers.map(c=>`<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border">${c.phone||'-'}</td><td class="p-2 border">${fmt(c.balance)} ج.م</td></tr>`).join('')}</tbody></table>`;
-      else if (rep === 'manufacturing') el.innerHTML = `<h3 class="font-bold mb-3">أرصدة عملاء المصنعية</h3><table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">العميل</th><th class="p-2 border">الهاتف</th><th class="p-2 border">الرصيد</th></tr></thead><tbody>${db.manufacturing.map(c=>`<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border">${c.phone||'-'}</td><td class="p-2 border">${fmt(c.balance)} ج.م</td></tr>`).join('')}</tbody></table>`;
+      else if (rep === 'manufacturing') el.innerHTML = `<h3 class="font-bold mb-3">أرصدة عملاء المصنعية (صافي نقدي)</h3><table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">العميل</th><th class="p-2 border">الهاتف</th><th class="p-2 border">صافي الرصيد</th></tr></thead><tbody>${db.manufacturing.map(c=>`<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border">${c.phone||'-'}</td><td class="p-2 border">${fmt(c.balance)} ج.م</td></tr>`).join('')}</tbody></table>`;
       else if (rep === 'suppliers') el.innerHTML = `<h3 class="font-bold mb-3">أرصدة الموردين</h3><table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">المورد</th><th class="p-2 border">الهاتف</th><th class="p-2 border">المستحق</th></tr></thead><tbody>${db.suppliers.map(c=>`<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border">${c.phone||'-'}</td><td class="p-2 border">${fmt(c.balance)} ج.م</td></tr>`).join('')}</tbody></table>`;
       else if (rep === 'partners') el.innerHTML = `<h3 class="font-bold mb-3">أرصدة الشركاء (جاري الشريك)</h3><table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">الشريك</th><th class="p-2 border">الهاتف</th><th class="p-2 border">الرصيد (عليه للمصنع)</th></tr></thead><tbody>${(db.partners||[]).map(c=>`<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border">${c.phone||'-'}</td><td class="p-2 border">${fmt(c.balance)} ج.م</td></tr>`).join('')}</tbody></table>`;
       else if (rep === 'workers') el.innerHTML = `<h3 class="font-bold mb-3">تقرير العمال والقبض الأسبوعي</h3><table class="w-full text-sm text-right border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">العامل</th><th class="p-2 border">الوظيفة</th><th class="p-2 border">الأساسي</th><th class="p-2 border">السلف</th><th class="p-2 border">الخصومات</th><th class="p-2 border">الصافي</th></tr></thead><tbody>${(db.workers||[]).map(w=>{const st=getWorkerOpenStats(w.id);return `<tr><td class="p-2 border font-bold">${w.name}</td><td class="p-2 border">${w.role||'-'}</td><td class="p-2 border">${fmt(w.weeklyWage)}</td><td class="p-2 border text-amber-700">${fmt(st.advance)}</td><td class="p-2 border text-rose-600">${fmt(st.deduct)}</td><td class="p-2 border font-bold text-emerald-700">${fmt((Number(w.weeklyWage)||0)-st.advance-st.deduct)} ج.م</td></tr>`;}).join('')}</tbody></table>`;
