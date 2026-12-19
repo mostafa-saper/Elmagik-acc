@@ -241,6 +241,7 @@
               <button onclick="openTreasuryModal()" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow"><i class="fa-solid fa-plus"></i> تسجيل حركة جديدة</button>
             </div>
           </div>
+          <div id="treasury-transfers-panel" class="bg-white rounded-2xl p-4 shadow-sm border gold-border hidden"></div>
           <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto"><table class="w-full text-sm text-right"><thead class="bg-zinc-950 text-amber-400"><tr><th class="p-3 font-bold">التاريخ</th><th class="p-3 font-bold">الخزينة</th><th class="p-3 font-bold">النوع</th><th class="p-3 font-bold">المبلغ</th><th class="p-3 font-bold">البيان / الوصف</th><th class="p-3 font-bold text-center">إجراءات</th></tr></thead><tbody id="treasury-tbody" class="divide-y divide-zinc-100"></tbody></table></div>
         </section>
 
@@ -391,6 +392,7 @@
     const walletLabel = (w) => w === 'cash' ? 'نقدياً (كاش)' : (w === 'vodafone' ? 'فودافون كاش' : 'اتصالات كاش');
     const walletShort = (w) => w === 'cash' ? 'كاش' : (w === 'vodafone' ? 'فودافون' : 'اتصالات');
     const walletBadgeClass = (w) => w === 'cash' ? 'bg-zinc-900 text-amber-400' : (w === 'vodafone' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700');
+    const feeModeLabel = (mode) => mode === 'source' ? 'خصم من المصدر' : (mode === 'dest' ? 'خصم من الوجهة' : 'مصروف مستقل');
 
     function setSyncStatus(state, text) {
       const el = document.getElementById('sync-status');
@@ -586,7 +588,7 @@
       inventory: ['المخزن (المنتجات التامة)', 'متابعة الكميات المتاحة والأسعار وقيمة المخزون'],
       materials: ['إدارة الخامات', 'متابعة أرصدة الخامات والأوزان والتكاليف'],
       production: ['أوامر التشغيل والتصنيع', 'سحب الخامات وإضافة المنتجات التامة تلقائياً في المخزن'],
-      treasury: ['يومية الخزينة', 'متابعة النقدية (كاش)، فودافون كاش، واتصالات كاش'],
+      treasury: ['يومية الخزينة', 'متابعة النقدية (كاش)، فودافون كاش، واتصالات كاش، والتحويلات ومصاريفها'],
       invoices: ['فواتير المبيعات', 'إنشاء فواتير مربوطة تلقائياً بالمخزن والعملاء والخزينة (مع إرسال صورة واتساب)'],
       purchases: ['فواتير المشتريات (خامات)', 'تضيف الكمية للخامات والمبلغ للموردين وتُسجل بالخزينة'],
       returns: ['مرتجعات الفواتير', 'إدارة ومراجعة مرتجعات فواتير المبيعات والمشتريات'],
@@ -1766,7 +1768,35 @@
       saveDB();
     }
 
-    // ==================== TREASURY ====================
+    // ==================== TREASURY & TRANSFERS ====================
+    function renderTransfersPanel() {
+      const panel = document.getElementById('treasury-transfers-panel');
+      if (!panel) return;
+      const transfers = db.transfers || [];
+      if (!transfers.length) { panel.classList.add('hidden'); panel.innerHTML = ''; return; }
+      panel.classList.remove('hidden');
+      const rows = [...transfers].reverse().slice(0, 15).map(trf => `
+        <tr class="border-b ${trf.cancelled ? 'bg-zinc-50 text-zinc-400 line-through' : ''}">
+          <td class="p-2 whitespace-nowrap">${trf.date}</td>
+          <td class="p-2 font-bold">${walletShort(trf.fromWallet)} → ${walletShort(trf.toWallet)}</td>
+          <td class="p-2 font-extrabold">${fmt(trf.amount)} ج.م</td>
+          <td class="p-2">${fmt(trf.fee || 0)} ج.م</td>
+          <td class="p-2 text-xs">${feeModeLabel(trf.feeMode)}</td>
+          <td class="p-2 text-xs">${trf.note || '-'}</td>
+          <td class="p-2 text-center whitespace-nowrap" style="text-decoration:none;">
+            ${trf.cancelled
+              ? '<span class="px-2 py-0.5 rounded bg-zinc-200 text-zinc-600 text-[11px] font-bold">ملغي</span>'
+              : (canEditOrDelete() ? `<button onclick="cancelTransfer('${trf.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 hover:bg-rose-200 text-[11px] font-bold">إلغاء التحويل</button>` : '<span class="text-xs text-zinc-400">نشط</span>')}
+          </td>
+        </tr>`).join('');
+      panel.innerHTML = `
+        <div class="flex items-center justify-between mb-2">
+          <h4 class="font-bold text-sm text-zinc-900 flex items-center gap-2"><i class="fa-solid fa-right-left text-amber-600"></i> سجل التحويلات بين المحافظ والكاش (${transfers.length})</h4>
+          <span class="text-xs text-zinc-500">آخر 15 تحويل</span>
+        </div>
+        <div class="overflow-x-auto"><table class="w-full text-xs text-right"><thead class="bg-zinc-900 text-amber-400"><tr><th class="p-2">التاريخ</th><th class="p-2">المسار</th><th class="p-2">المبلغ</th><th class="p-2">المصاريف</th><th class="p-2">طريقة الخصم</th><th class="p-2">ملاحظات</th><th class="p-2 text-center">إجراء</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+
     function setTreasuryFilter(f) {
       currentTreasuryFilter = f;
       document.querySelectorAll('.tfilter-btn').forEach(b => b.className = b.id === `tfilter-${f}` ? 'tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold btn-gold' : 'tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700 hover:bg-zinc-200');
@@ -1792,11 +1822,13 @@
         bar.appendChild(wrap);
       }
 
+      renderTransfersPanel();
+
       const list = [...db.treasury].reverse().filter(x => currentTreasuryFilter === 'all' || x.wallet === currentTreasuryFilter);
       document.getElementById('treasury-tbody').innerHTML = !list.length
         ? `<tr><td colspan="6" class="text-center py-8 text-zinc-400">لا توجد حركات</td></tr>`
         : list.map(x => `
-          <tr class="hover:bg-amber-50/40">
+          <tr class="hover:bg-amber-50/40 ${x.cancelled ? 'opacity-60' : ''}">
             <td class="p-3">${x.date}</td>
             <td class="p-3"><span class="px-2 py-0.5 rounded text-xs font-bold ${walletBadgeClass(x.wallet)}">${walletLabel(x.wallet)}</span></td>
             <td class="p-3 font-bold ${x.type === 'in' ? 'text-emerald-600' : 'text-rose-600'}">${x.type === 'in' ? 'وارد (+)' : 'منصرف (-)'}</td>
@@ -1813,20 +1845,35 @@
       openModal('تحويل بين المحفظة والكاش مع مصاريف التحويل', `
         <form onsubmit="saveTransfer(event)" class="space-y-4">
           <div class="grid grid-cols-2 gap-3">
-            <div><label class="block text-xs font-bold text-zinc-600 mb-1">من</label><select name="fromWallet" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option><option value="cash">نقدياً (كاش)</option></select></div>
-            <div><label class="block text-xs font-bold text-zinc-600 mb-1">إلى</label><select name="toWallet" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="cash">نقدياً (كاش)</option><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option></select></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">من</label><select id="trf-from" name="fromWallet" onchange="recalcTransferPreview()" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option><option value="cash">نقدياً (كاش)</option></select></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">إلى</label><select id="trf-to" name="toWallet" onchange="recalcTransferPreview()" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="cash">نقدياً (كاش)</option><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option></select></div>
           </div>
           <div class="grid grid-cols-2 gap-3">
-            <div><label class="block text-xs font-bold text-zinc-600 mb-1">المبلغ (ج.م)</label><input type="number" step="0.01" min="0.01" name="amount" required class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
-            <div><label class="block text-xs font-bold text-zinc-600 mb-1">مصاريف التحويل (ج.م)</label><input type="number" step="0.01" min="0" name="fee" value="0" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">المبلغ (ج.م)</label><input type="number" step="0.01" min="0.01" id="trf-amt" name="amount" oninput="recalcTransferPreview()" required class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">مصاريف التحويل (ج.م)</label><input type="number" step="0.01" min="0" id="trf-fee" name="fee" oninput="recalcTransferPreview()" value="0" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
           </div>
           <div class="grid grid-cols-2 gap-3">
-            <div><label class="block text-xs font-bold text-zinc-600 mb-1">طريقة خصم المصاريف</label><select name="feeMode" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="source">خصم من المصدر</option><option value="dest">خصم من الوجهة</option><option value="separate">مصروف مستقل (من المصدر)</option></select></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">طريقة خصم المصاريف</label><select id="trf-mode" name="feeMode" onchange="recalcTransferPreview()" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="source">خصم من المصدر</option><option value="dest">خصم من الوجهة</option><option value="separate">مصروف مستقل (من المصدر)</option></select></div>
             <div><label class="block text-xs font-bold text-zinc-600 mb-1">التاريخ</label><input type="date" name="date" required value="${todayISO()}" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
           </div>
+          <div id="trf-preview" class="bg-zinc-950 text-amber-300 p-3 rounded-xl text-xs font-bold border border-amber-500/40">خصم من المصدر: 0.00 ج.م | دخول للوجهة: 0.00 ج.م</div>
           <div><label class="block text-xs font-bold text-zinc-600 mb-1">ملاحظات</label><input name="note" placeholder="بيان التحويل" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
           <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm font-semibold">إلغاء</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">تنفيذ التحويل</button></div>
         </form>`);
+      recalcTransferPreview();
+    }
+
+    function recalcTransferPreview() {
+      const fromW = document.getElementById('trf-from')?.value || 'vodafone';
+      const toW = document.getElementById('trf-to')?.value || 'cash';
+      const amt = Number(document.getElementById('trf-amt')?.value) || 0;
+      const fee = Number(document.getElementById('trf-fee')?.value) || 0;
+      const mode = document.getElementById('trf-mode')?.value || 'source';
+      const prev = document.getElementById('trf-preview');
+      if (!prev) return;
+      const srcOut = mode === 'dest' ? amt : amt + fee;
+      const dstIn = mode === 'dest' ? Math.max(0, amt - fee) : amt;
+      prev.textContent = `إجمالي الخصم من ${walletShort(fromW)}: ${fmt(srcOut)} ج.م | الصافي الداخل إلى ${walletShort(toW)}: ${fmt(dstIn)} ج.م${fee > 0 ? ` (${feeModeLabel(mode)}: ${fmt(fee)} ج.م)` : ''}`;
     }
 
     function saveTransfer(e) {
@@ -1850,21 +1897,23 @@
       if (fee > 0) {
         const feeWallet = feeMode === 'dest' ? toWallet : fromWallet;
         const feeId = uid();
-        db.treasury.push({ id: feeId, transferId: trfId, date, wallet: feeWallet, type: 'out', amount: fee, note: `مصاريف تحويل (${feeMode === 'separate' ? 'مصروف مستقل' : feeMode === 'dest' ? 'من الوجهة' : 'من المصدر'})` });
+        db.treasury.push({ id: feeId, transferId: trfId, date, wallet: feeWallet, type: 'out', amount: fee, note: `مصاريف تحويل (${feeModeLabel(feeMode)})` });
         txIds.push(feeId);
       }
 
       if (!db.transfers) db.transfers = [];
       db.transfers.push({ id: trfId, date, fromWallet, toWallet, amount, fee, feeMode, note, txIds, cancelled: false });
-      appendAuditLog('تحويل خزينة', 'الخزينة', `${fmt(amount)} ج.م من ${walletShort(fromWallet)} إلى ${walletShort(toWallet)}`);
+      appendAuditLog('تحويل خزينة', 'الخزينة', `${fmt(amount)} ج.م من ${walletShort(fromWallet)} إلى ${walletShort(toWallet)} (${feeModeLabel(feeMode)})`);
       saveDB(); closeModal();
     }
 
     function cancelTransfer(trfId) {
       if (!requirePassword('إلغاء تحويل')) return;
       const trf = (db.transfers || []).find(t => t.id === trfId); if (!trf || trf.cancelled) return;
+      if (!confirm(`تأكيد إلغاء التحويل (${fmt(trf.amount)} ج.م من ${walletShort(trf.fromWallet)} إلى ${walletShort(trf.toWallet)}) وعكس أثره على الخزينة؟`)) return;
       db.treasury = (db.treasury || []).filter(x => x.transferId !== trfId);
       trf.cancelled = true;
+      trf.cancelledAt = todayISO();
       appendAuditLog('إلغاء تحويل', 'الخزينة', `تحويل ${fmt(trf.amount)} ج.م`);
       saveDB();
     }
@@ -1934,6 +1983,11 @@
 
     function deleteTreasury(id) {
       if (!requirePassword('حذف حركة خزينة')) return;
+      const tx = (db.treasury || []).find(x => x.id === id);
+      if (tx?.transferId) {
+        const trf = (db.transfers || []).find(t => t.id === tx.transferId && !t.cancelled);
+        if (trf) { alert('هذه الحركة جزء من تحويل نشط. استخدم «إلغاء التحويل» لإلغاء التحويل بالكامل.'); return; }
+      }
       db.treasury = db.treasury.filter(x => x.id !== id);
       appendAuditLog('حذف حركة خزينة', 'الخزينة', id);
       saveDB();
@@ -2111,7 +2165,7 @@
         <div style="position:relative;overflow:hidden;border:2px solid #d4af37;border-radius:16px;padding:18px;background:#fff;font-family:'Cairo',sans-serif;">
           <div style="position:absolute;inset:0;pointer-events:none;z-index:10;display:flex;align-items:center;justify-content:center;opacity:0.14;">
             <div style="transform:rotate(-24deg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;">
-              <img src="LOGO.PNG" alt="" style="width:400px;max-width:85%;height:auto;object-contain;" onerror="this.style.display='none'" />
+              <img src="LOGO.PNG" alt="" style="width:400px;max-width:85%;height:auto;object-fit:contain;" onerror="this.style.display='none'" />
               <span style="font-size:42px;font-weight:900;color:#92400e;letter-spacing:4px;">AL-MAGIC</span>
             </div>
           </div>
@@ -2614,20 +2668,26 @@
             ${isSale ? `
               <div><label class="block font-bold text-zinc-600 mb-1">حالة المرتجع</label><select id="ret-condition" onchange="toggleRetScrapSelect()" class="w-full px-3 py-2 border rounded-xl"><option value="good">سليم (إضافة للمخزن)</option><option value="scrap">كسر / راجع (للخامات)</option></select></div>
               <div id="ret-scrap-wrap" class="hidden"><label class="block font-bold text-zinc-600 mb-1">خامة الكسر</label><select id="ret-scrap-mat" class="w-full px-3 py-2 border rounded-xl">${matOptions}</select></div>
-            ` : ''}
+            ` : `
+              <div><label class="block font-bold text-zinc-600 mb-1">خزينة التسوية النقدية</label><select id="ret-wallet" class="w-full px-3 py-2 border rounded-xl"><option value="cash">كاش</option><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option></select></div>
+            `}
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-zinc-50 p-3 rounded-xl border">
-            <div><label class="block font-bold text-zinc-600 mb-1">قيمة المرتجع</label><div id="ret-total-display" class="text-base font-extrabold text-amber-800">0.00 ج.م</div></div>
-            <div><label class="block font-bold text-zinc-600 mb-1">رد نقدي/محفظة (اختياري)</label><input type="number" step="0.01" min="0" id="ret-refund-amt" value="0" class="w-full px-3 py-2 border rounded-xl" /></div>
-            <div><label class="block font-bold text-zinc-600 mb-1">المحفظة</label><select id="ret-wallet" class="w-full px-3 py-2 border rounded-xl"><option value="cash">كاش</option><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option></select></div>
+          ${isSale ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="block font-bold text-zinc-600 mb-1">رد نقدي للعميل من الخزينة (اختياري)</label><input type="number" step="0.01" min="0" id="ret-refund-cash" value="0" class="w-full px-3 py-2 border rounded-xl" /></div>
+              <div><label class="block font-bold text-zinc-600 mb-1">محفظة رد النقدية</label><select id="ret-wallet" class="w-full px-3 py-2 border rounded-xl"><option value="cash">كاش</option><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option></select></div>
+            </div>
+          ` : ''}
+          <div><label class="block font-bold text-zinc-600 mb-1">ملاحظات / سبب المرتجع</label><input id="ret-note" placeholder="سبب الإرجاع..." class="w-full px-3 py-2 border rounded-xl" /></div>
+          <div class="bg-amber-50 border border-amber-300 rounded-xl p-3 flex justify-between items-center font-bold">
+            <span>إجمالي قيمة المرتجع:</span>
+            <span id="ret-total-display" class="text-sm text-rose-700">0.00 ج.م</span>
           </div>
-          <div><label class="block font-bold text-zinc-600 mb-1">ملاحظات</label><input id="ret-note" placeholder="سبب المرتجع" class="w-full px-3 py-2 border rounded-xl" /></div>
           <div class="flex justify-end gap-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 font-bold">إلغاء</button>
-            <button type="submit" class="px-5 py-2 rounded-xl btn-gold font-bold">اعتماد المرتجع</button>
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 font-semibold">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl btn-gold">تأكيد المرتجع</button>
           </div>
-        </form>
-      `, 'max-w-3xl');
+        </form>`, 'max-w-2xl');
     }
 
     function toggleRetScrapSelect() {
@@ -2636,106 +2696,109 @@
     }
 
     function recalcInvoiceReturnTotal() {
-      let total = 0;
+      let sum = 0;
       document.querySelectorAll('.ret-qty').forEach(inp => {
-        const qty = Math.max(0, Number(inp.value) || 0);
-        const price = Number(inp.dataset.price) || 0;
-        total += qty * price;
+        const q = Number(inp.value) || 0;
+        const p = Number(inp.dataset.price) || 0;
+        sum += q * p;
       });
-      const el = document.getElementById('ret-total-display');
-      if (el) el.textContent = `${fmt(total)} ج.م`;
-      return total;
+      const disp = document.getElementById('ret-total-display');
+      if (disp) disp.textContent = `${fmt(sum)} ج.م`;
     }
 
-    function saveInvoiceReturn(e, invId, kind) {
+    function saveInvoiceReturn(e, invId, kind = 'sale') {
       e.preventDefault();
       const isSale = kind === 'sale';
       const inv = (isSale ? db.invoices : db.purchases).find(x => x.id === invId);
       if (!inv) return;
 
-      const items = [];
-      let exceeded = false;
+      const selectedItems = [];
+      let total = 0;
       document.querySelectorAll('.ret-qty').forEach(inp => {
-        const qty = Number(inp.value) || 0;
+        const q = Number(inp.value) || 0;
         const max = Number(inp.max) || 0;
-        if (qty > 0) {
-          if (qty > max + 1e-9) { exceeded = true; return; }
-          const orig = inv.items[Number(inp.dataset.idx)];
-          items.push({ ...orig, qty, total: qty * (Number(orig.price) || 0) });
+        const idx = Number(inp.dataset.idx);
+        if (q > 0 && q <= max) {
+          const orig = inv.items[idx];
+          const lineTotal = q * (Number(orig.price) || 0);
+          selectedItems.push({ ...orig, qty: q, total: lineTotal });
+          total += lineTotal;
         }
       });
-      if (exceeded) { alert('كمية المرتجع تتجاوز الكمية المتاحة في الفاتورة.'); return; }
-      if (!items.length) { alert('أدخل كمية مرتجع لصنف واحد على الأقل.'); return; }
 
-      const total = items.reduce((s, x) => s + x.total, 0);
+      if (!selectedItems.length || total <= 0) { alert('حدد كمية مرتجع صحيحة لصنف واحد على الأقل.'); return; }
+
       const date = document.getElementById('ret-date').value;
-      const refundAmt = Number(document.getElementById('ret-refund-amt').value) || 0;
-      const wallet = document.getElementById('ret-wallet').value;
-      const note = document.getElementById('ret-note').value.trim();
-      const condition = isSale ? document.getElementById('ret-condition').value : 'good';
-      const scrapMatId = isSale ? document.getElementById('ret-scrap-mat')?.value : null;
-
-      let treasuryId = null;
+      const wallet = document.getElementById('ret-wallet')?.value || 'cash';
+      const note = document.getElementById('ret-note')?.value.trim() || '';
       const retId = uid();
-      const partyTxId = uid();
+      const retNum = 9001 + (db.invoiceReturns || []).length;
+      let treasuryId = null;
 
       if (isSale) {
-        items.forEach(it => {
-          if (condition === 'good') {
-            const p = db.inventory.find(x => x.id === it.prodId);
-            if (p) p.qty = (Number(p.qty) || 0) + it.qty;
-          } else if (scrapMatId) {
-            const m = db.materials.find(x => x.id === scrapMatId);
+        const condition = document.getElementById('ret-condition')?.value || 'good';
+        const scrapMatId = document.getElementById('ret-scrap-mat')?.value || null;
+        const refundCash = Number(document.getElementById('ret-refund-cash')?.value) || 0;
+
+        selectedItems.forEach(it => {
+          if (condition === 'scrap' && scrapMatId) {
+            const m = (db.materials || []).find(x => x.id === scrapMatId);
             if (m) m.qty = (Number(m.qty) || 0) + it.qty;
+          } else {
+            const p = (db.inventory || []).find(x => x.id === it.prodId);
+            if (p) p.qty = (Number(p.qty) || 0) + it.qty;
           }
         });
+
         if (inv.customerId && inv.customerId !== 'cash_sale') {
-          const c = db.customers.find(x => x.id === inv.customerId);
-          if (c) {
-            c.balance = Math.max(0, (Number(c.balance) || 0) - Math.max(0, total - refundAmt));
-            db.partyTx.push({
-              id: partyTxId, partyType: 'customers', partyId: c.id, date, kind: 'return',
-              amount: total, wallet, invoiceId: inv.id, invoiceNumber: inv.number, returnId: retId,
-              note: `مرتجع فاتورة #${inv.number} (${condition === 'scrap' ? 'كسر' : 'سليم'}) ${note ? '— ' + note : ''}`
-            });
-          }
+          const c = (db.customers || []).find(x => x.id === inv.customerId);
+          if (c) c.balance = Math.max(0, (Number(c.balance) || 0) - total);
+          if (!db.partyTx) db.partyTx = [];
+          db.partyTx.push({
+            id: uid(), partyType: 'customers', partyId: inv.customerId, date, kind: 'return',
+            amount: total, wallet, invoiceId: inv.id, invoiceNumber: inv.number,
+            note: `مرتجع فاتورة #${inv.number} (${selectedItems.map(i => `${i.name} × ${fmtQty(i.qty)}`).join('، ')}) ${note ? '— ' + note : ''}`,
+            treasuryId: null
+          });
         }
-        if (refundAmt > 0) {
+        if (refundCash > 0) {
           treasuryId = uid();
-          db.treasury.push({ id: treasuryId, date, wallet, type: 'out', amount: refundAmt, note: `رد نقدي مرتجع فاتورة #${inv.number}` });
+          db.treasury.push({ id: treasuryId, date, wallet, type: 'out', amount: refundCash, note: `رد نقدي مرتجع فاتورة #${inv.number} - ${inv.customerName}` });
         }
+        if (!db.invoiceReturns) db.invoiceReturns = [];
+        db.invoiceReturns.push({
+          id: retId, returnNumber: retNum, kind: 'sale', invoiceId: inv.id, invoiceNumber: inv.number,
+          date, partyId: inv.customerId, partyName: inv.customerName, items: selectedItems,
+          total, refundCash, wallet, condition, scrapMatId, note, treasuryId
+        });
+        appendAuditLog('مرتجع فاتورة بيع', 'المرتجعات', `مرتجع #${retNum} لفاتورة #${inv.number} — ${fmt(total)} ج.م`);
       } else {
-        items.forEach(it => {
-          const m = db.materials.find(x => x.id === it.matId);
+        selectedItems.forEach(it => {
+          const m = (db.materials || []).find(x => x.id === it.matId);
           if (m) m.qty = Math.max(0, (Number(m.qty) || 0) - it.qty);
         });
         if (inv.supplierId) {
-          const s = db.suppliers.find(x => x.id === inv.supplierId);
-          if (s) {
-            s.balance = Math.max(0, (Number(s.balance) || 0) - Math.max(0, total - refundAmt));
-            db.partyTx.push({
-              id: partyTxId, partyType: 'suppliers', partyId: s.id, date, kind: 'return',
-              amount: total, wallet, invoiceId: inv.id, invoiceNumber: inv.number, returnId: retId,
-              note: `مرتجع مشتريات #${inv.number} ${note ? '— ' + note : ''}`
-            });
-          }
+          const s = (db.suppliers || []).find(x => x.id === inv.supplierId);
+          if (s) s.balance = Math.max(0, (Number(s.balance) || 0) - total);
+          if (!db.partyTx) db.partyTx = [];
+          db.partyTx.push({
+            id: uid(), partyType: 'suppliers', partyId: inv.supplierId, date, kind: 'return',
+            amount: total, wallet, invoiceId: inv.id, invoiceNumber: inv.number,
+            note: `مرتجع مشتريات #${inv.number} (${selectedItems.map(i => `${i.name} × ${fmtQty(i.qty)}`).join('، ')}) ${note ? '— ' + note : ''}`,
+            treasuryId: null
+          });
         }
-        if (refundAmt > 0) {
-          treasuryId = uid();
-          db.treasury.push({ id: treasuryId, date, wallet, type: 'in', amount: refundAmt, note: `استرداد مرتجع مشتريات #${inv.number}` });
-        }
+        treasuryId = uid();
+        db.treasury.push({ id: treasuryId, date, wallet, type: 'in', amount: total, note: `استرداد مرتجع مشتريات #${inv.number} - ${inv.supplierName}` });
+        if (!db.invoiceReturns) db.invoiceReturns = [];
+        db.invoiceReturns.push({
+          id: retId, returnNumber: retNum, kind: 'purchase', invoiceId: inv.id, invoiceNumber: inv.number,
+          date, partyId: inv.supplierId, partyName: inv.supplierName, items: selectedItems,
+          total, refundCash: total, wallet, condition: 'good', note, treasuryId
+        });
+        appendAuditLog('مرتجع فاتورة شراء', 'المرتجعات', `مرتجع #${retNum} لفاتورة #${inv.number} — ${fmt(total)} ج.م`);
       }
 
-      if (!db.invoiceReturns) db.invoiceReturns = [];
-      const retNum = 5001 + db.invoiceReturns.length;
-      db.invoiceReturns.push({
-        id: retId, returnNumber: retNum, date, kind, invoiceId: inv.id, invoiceNumber: inv.number,
-        partyId: isSale ? inv.customerId : inv.supplierId,
-        partyName: isSale ? inv.customerName : inv.supplierName,
-        items, total, refundAmount: refundAmt, wallet, condition, scrapMatId, note, treasuryId, partyTxId
-      });
-
-      appendAuditLog(`مرتجع ${isSale ? 'مبيعات' : 'مشتريات'}`, 'المرتجعات', `مرتجع #${retNum} على فاتورة #${inv.number} (${fmt(total)} ج.م)`);
       saveDB(); closeModal();
     }
 
@@ -2747,59 +2810,51 @@
         tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-zinc-400">لا توجد مرتجعات فواتير مسجلة</td></tr>`;
         return;
       }
-      tbody.innerHTML = [...list].reverse().map(r => {
-        const isSale = r.kind === 'sale';
-        const itemsTxt = (r.items || []).map(it => `${it.name} (${fmtQty(it.qty)})`).join('، ');
-        return `<tr class="hover:bg-amber-50/40">
+      tbody.innerHTML = [...list].reverse().map(r => `
+        <tr class="hover:bg-amber-50/40">
           <td class="p-3 font-bold">#${r.returnNumber}</td>
           <td class="p-3 whitespace-nowrap">${r.date}</td>
-          <td class="p-3"><span class="px-2 py-0.5 rounded text-xs font-bold ${isSale ? 'bg-amber-100 text-amber-900' : 'bg-zinc-900 text-amber-400'}">${isSale ? 'مرتجع مبيعات' : 'مرتجع مشتريات'}</span></td>
+          <td class="p-3"><span class="px-2 py-0.5 rounded text-xs font-bold ${r.kind === 'sale' ? 'bg-amber-100 text-amber-950' : 'bg-sky-100 text-sky-900'}">${r.kind === 'sale' ? 'مرتجع مبيعات' : 'مرتجع مشتريات'}</span></td>
           <td class="p-3 font-bold">#${r.invoiceNumber}</td>
           <td class="p-3 font-bold">${r.partyName}</td>
-          <td class="p-3 text-xs text-zinc-600">${itemsTxt}</td>
+          <td class="p-3 text-xs">${(r.items || []).map(it => `${it.name} (${fmtQty(it.qty)})`).join('، ')}</td>
           <td class="p-3 font-extrabold text-rose-700 whitespace-nowrap">${fmt(r.total)} ج.م</td>
-          <td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse">
-            <button onclick="${isSale ? `openInvoiceViewModal('${r.invoiceId}')` : `openPurchaseViewModal('${r.invoiceId}')`}" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-400 text-xs font-bold">الفاتورة</button>
-            ${canEditOrDelete() ? `<button onclick="deleteInvoiceReturn('${r.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs"><i class="fa-solid fa-trash"></i></button>` : ''}
+          <td class="p-3 text-center whitespace-nowrap">
+            ${canEditOrDelete() ? `<button onclick="deleteInvoiceReturn('${r.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs"><i class="fa-solid fa-trash"></i></button>` : '-'}
           </td>
-        </tr>`;
-      }).join('');
+        </tr>`).join('');
     }
 
     function deleteInvoiceReturn(retId) {
       if (!requirePassword('حذف مرتجع فاتورة')) return;
-      const r = (db.invoiceReturns || []).find(x => x.id === retId);
-      if (!r) return;
-      const isSale = r.kind === 'sale';
-      const refundAmt = Number(r.refundAmount) || 0;
-      const total = Number(r.total) || 0;
+      const r = (db.invoiceReturns || []).find(x => x.id === retId); if (!r) return;
+      if (!confirm(`حذف المرتجع #${r.returnNumber} وعكس أثره على المخزن والحساب والخزينة؟`)) return;
 
-      if (isSale) {
+      if (r.kind === 'sale') {
         (r.items || []).forEach(it => {
-          if (r.condition === 'good') {
-            const p = (db.inventory || []).find(x => x.id === it.prodId);
-            if (p) p.qty = Math.max(0, (Number(p.qty) || 0) - (Number(it.qty) || 0));
-          } else if (r.scrapMatId) {
+          if (r.condition === 'scrap' && r.scrapMatId) {
             const m = (db.materials || []).find(x => x.id === r.scrapMatId);
-            if (m) m.qty = Math.max(0, (Number(m.qty) || 0) - (Number(it.qty) || 0));
+            if (m) m.qty = Math.max(0, (Number(m.qty) || 0) - it.qty);
+          } else {
+            const p = (db.inventory || []).find(x => x.id === it.prodId);
+            if (p) p.qty = Math.max(0, (Number(p.qty) || 0) - it.qty);
           }
         });
         if (r.partyId && r.partyId !== 'cash_sale') {
           const c = (db.customers || []).find(x => x.id === r.partyId);
-          if (c) c.balance = (Number(c.balance) || 0) + Math.max(0, total - refundAmt);
+          if (c) c.balance = (Number(c.balance) || 0) + (Number(r.total) || 0);
         }
       } else {
         (r.items || []).forEach(it => {
           const m = (db.materials || []).find(x => x.id === it.matId);
-          if (m) m.qty = (Number(m.qty) || 0) + (Number(it.qty) || 0);
+          if (m) m.qty = (Number(m.qty) || 0) + it.qty;
         });
         if (r.partyId) {
           const s = (db.suppliers || []).find(x => x.id === r.partyId);
-          if (s) s.balance = (Number(s.balance) || 0) + Math.max(0, total - refundAmt);
+          if (s) s.balance = (Number(s.balance) || 0) + (Number(r.total) || 0);
         }
       }
       if (r.treasuryId) db.treasury = (db.treasury || []).filter(t => t.id !== r.treasuryId);
-      db.partyTx = (db.partyTx || []).filter(t => t.returnId !== retId);
       db.invoiceReturns = (db.invoiceReturns || []).filter(x => x.id !== retId);
       appendAuditLog('حذف مرتجع فاتورة', 'المرتجعات', `#${r.returnNumber}`);
       saveDB();
@@ -2807,174 +2862,215 @@
 
     // ==================== AUDIT ====================
     function loadSavedAuditFrom() {
-      const elFrom = document.getElementById('audit-from'); if (!elFrom) return;
-      const saved = localStorage.getItem(AUDIT_FROM_STORAGE_KEY) || db.auditFrom || '';
-      if (saved) { elFrom.value = saved; db.auditFrom = saved; localStorage.setItem(AUDIT_FROM_STORAGE_KEY, saved); }
-    }
-    function onAuditFromChange() {
-      const val = document.getElementById('audit-from').value || '';
-      db.auditFrom = val;
-      if (val) localStorage.setItem(AUDIT_FROM_STORAGE_KEY, val); else localStorage.removeItem(AUDIT_FROM_STORAGE_KEY);
-      saveDB();
-    }
-    function clearSavedAuditFrom() {
-      document.getElementById('audit-from').value = ''; db.auditFrom = ''; localStorage.removeItem(AUDIT_FROM_STORAGE_KEY); saveDB();
-    }
-    function resetAuditDates() {
-      document.getElementById('audit-from').value = ''; document.getElementById('audit-to').value = ''; db.auditFrom = ''; localStorage.removeItem(AUDIT_FROM_STORAGE_KEY); saveDB();
+      const fromEl = document.getElementById('audit-from');
+      if (!fromEl) return;
+      let saved = '';
+      try { saved = localStorage.getItem(AUDIT_FROM_STORAGE_KEY) || db.auditFrom || ''; } catch (e) { saved = db.auditFrom || ''; }
+      if (saved) fromEl.value = saved;
     }
 
-    function computeNetPosition() {
-      const custBal = db.customers.reduce((s, c) => s + (Number(c.balance) || 0), 0);
-      const mfgBal = db.manufacturing.reduce((s, c) => s + (Number(c.balance) || 0), 0);
-      const partBal = (db.partners || []).reduce((s, x) => s + (Number(x.balance) || 0), 0);
-      const suppBal = db.suppliers.reduce((s, x) => s + (Number(x.balance) || 0), 0);
-      const invVal = db.inventory.reduce((s, i) => s + (Number(i.qty) * Number(i.price)), 0);
-      const matVal = db.materials.reduce((s, m) => s + (Number(m.qty) * Number(m.price)), 0);
+    function onAuditFromChange() {
+      const fromEl = document.getElementById('audit-from');
+      const val = fromEl ? fromEl.value : '';
+      db.auditFrom = val;
+      try { if (val) localStorage.setItem(AUDIT_FROM_STORAGE_KEY, val); else localStorage.removeItem(AUDIT_FROM_STORAGE_KEY); } catch (e) {}
+      renderAudit();
+    }
+
+    function clearSavedAuditFrom() {
+      const fromEl = document.getElementById('audit-from');
+      if (fromEl) fromEl.value = '';
+      db.auditFrom = '';
+      try { localStorage.removeItem(AUDIT_FROM_STORAGE_KEY); } catch (e) {}
+      renderAudit();
+    }
+
+    function resetAuditDates() {
+      clearSavedAuditFrom();
+      const toEl = document.getElementById('audit-to');
+      if (toEl) toEl.value = '';
+      renderAudit();
+    }
+
+    function computeAuditData() {
+      const fromDate = document.getElementById('audit-from')?.value || '';
+      const toDate = document.getElementById('audit-to')?.value || '';
+      const inRange = (d) => (!fromDate || (d && d >= fromDate)) && (!toDate || (d && d <= toDate));
+
       const t = getTreasuryTotals();
-      const treasuryNet = t.cashNet + t.vfNet + t.etNet;
-      return custBal + mfgBal + partBal + invVal + matVal + treasuryNet - suppBal;
+      const totalTreasury = t.cashNet + t.vfNet + t.etNet;
+
+      const filteredInvoices = db.invoices.filter(inv => inRange(inv.date));
+      const salesTotal = filteredInvoices.reduce((s, inv) => s + (Number(inv.total) || 0), 0);
+      const salesPaid = filteredInvoices.reduce((s, inv) => s + (Number(inv.paid) || 0), 0);
+      const salesRem = filteredInvoices.reduce((s, inv) => s + (Number(inv.remaining) || 0), 0);
+
+      let priceDiffTotal = 0;
+      const invoiceDiffRows = [];
+      filteredInvoices.forEach(inv => {
+        let invDiff = 0;
+        (inv.items || []).forEach(it => {
+          const stockProd = db.inventory.find(p => p.id === it.prodId);
+          const basePrice = (typeof it.stockPrice === 'number') ? it.stockPrice : (stockProd ? Number(stockProd.price) || 0 : Number(it.price) || 0);
+          const unitDiff = (Number(it.price) || 0) - basePrice;
+          const lineDiff = unitDiff * (Number(it.qty) || 0);
+          invDiff += lineDiff;
+          priceDiffTotal += lineDiff;
+        });
+        invoiceDiffRows.push({ ...inv, invDiff });
+      });
+
+      const filteredPurchases = db.purchases.filter(p => inRange(p.date));
+      const purchasesTotal = filteredPurchases.reduce((s, p) => s + (Number(p.total) || 0), 0);
+
+      const filteredTreasury = db.treasury.filter(x => inRange(x.date));
+      const expensesList = filteredTreasury.filter(x => x.type === 'out' && !(x.note || '').startsWith('مشتريات #'));
+      const expensesTotal = expensesList.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+
+      const customersTotal = db.customers.reduce((s, c) => s + (Number(c.balance) || 0), 0);
+      const mfgTotal = db.manufacturing.reduce((s, c) => s + (Number(c.balance) || 0), 0);
+      const partnersTotal = (db.partners || []).reduce((s, p) => s + (Number(p.balance) || 0), 0);
+      const suppliersTotal = db.suppliers.reduce((s, x) => s + (Number(x.balance) || 0), 0);
+      const invQtyTotal = db.inventory.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+      const invValTotal = db.inventory.reduce((s, i) => s + (Number(i.qty) * Number(i.price)), 0);
+      const matQtyTotal = db.materials.reduce((s, m) => s + (Number(m.qty) || 0), 0);
+      const matValTotal = db.materials.reduce((s, m) => s + (Number(m.qty) * Number(m.price)), 0);
+
+      const assetsTotal = totalTreasury + customersTotal + mfgTotal + partnersTotal + invValTotal + matValTotal;
+      const netPosition = assetsTotal - suppliersTotal;
+      const periodNetProfit = salesTotal - purchasesTotal - expensesTotal;
+      const netProfitAfterOpening = netPosition - AUDIT_OPENING_NET_POSITION;
+
+      return {
+        fromDate, toDate, t, totalTreasury,
+        filteredInvoices, salesTotal, salesPaid, salesRem, priceDiffTotal, invoiceDiffRows,
+        filteredPurchases, purchasesTotal, expensesList, expensesTotal,
+        customersTotal, mfgTotal, partnersTotal, suppliersTotal,
+        invQtyTotal, invValTotal, matQtyTotal, matValTotal,
+        assetsTotal, netPosition, periodNetProfit, netProfitAfterOpening
+      };
     }
 
     function renderAudit() {
-      const fromD = document.getElementById('audit-from')?.value || '';
-      const toD = document.getElementById('audit-to')?.value || '';
-      const inRange = (d) => (!fromD || d >= fromD) && (!toD || d <= toD);
+      const container = document.getElementById('audit-content');
+      if (!container) return;
+      const d = computeAuditData();
+      const periodLabel = (d.fromDate || d.toDate) ? `من ${d.fromDate || 'البداية'} إلى ${d.toDate || 'اليوم'}` : 'كل الفترات';
 
-      const custBal = db.customers.reduce((s, c) => s + (Number(c.balance) || 0), 0);
-      const mfgBal = db.manufacturing.reduce((s, c) => s + (Number(c.balance) || 0), 0);
-      const partBal = (db.partners || []).reduce((s, x) => s + (Number(x.balance) || 0), 0);
-      const suppBal = db.suppliers.reduce((s, x) => s + (Number(x.balance) || 0), 0);
-      const invVal = db.inventory.reduce((s, i) => s + (Number(i.qty) * Number(i.price)), 0);
-      const matVal = db.materials.reduce((s, m) => s + (Number(m.qty) * Number(m.price)), 0);
-      const t = getTreasuryTotals();
-      const treasuryNet = t.cashNet + t.vfNet + t.etNet;
-      const currentNetPosition = computeNetPosition();
-      const periodNetChange = currentNetPosition - AUDIT_OPENING_NET_POSITION;
-
-      const filteredInvoices = db.invoices.filter(inv => inRange(inv.date));
-      const totalSales = filteredInvoices.reduce((s, inv) => s + (Number(inv.total) || 0), 0);
-      const filteredReturns = (db.invoiceReturns || []).filter(r => inRange(r.date));
-      const salesReturnsTotal = filteredReturns.filter(r => r.kind === 'sale').reduce((s, r) => s + (Number(r.total) || 0), 0);
-      const purchaseReturnsTotal = filteredReturns.filter(r => r.kind === 'purchase').reduce((s, r) => s + (Number(r.total) || 0), 0);
-
-      let totalPriceDiff = 0;
-      const priceDiffRows = [];
-      filteredInvoices.forEach(inv => {
-        (inv.items || []).forEach(it => {
-          const stockPrice = Number(it.stockPrice ?? (db.inventory.find(p => p.id === it.prodId)?.price || it.price));
-          const diff = (Number(it.price) - stockPrice) * Number(it.qty);
-          totalPriceDiff += diff;
-          priceDiffRows.push({ invNum: inv.number, date: inv.date, customer: inv.customerName, item: it.name, qty: it.qty, stockPrice, sellPrice: it.price, diff });
-        });
-      });
-
-      const periodLabel = (fromD || toD) ? `من ${fromD || 'البداية'} إلى ${toD || 'اليوم'}` : 'كامل المدة';
-
-      document.getElementById('audit-content').innerHTML = `
-        <div data-pdf-block class="black-gold-card rounded-2xl p-6 text-white shadow-lg">
-          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-amber-500/30 pb-4 mb-5">
-            <div class="flex items-center gap-3">
-              <img src="LOGO.PNG" alt="AL-MAGIC" class="h-14 w-auto object-contain rounded-xl border border-amber-500/40 bg-black p-1" onerror="this.style.display='none'" />
-              <div><h3 class="text-xl font-extrabold gold-text">شركة الماجيك لصناعة البلاستيك</h3><p class="text-xs text-zinc-400">تقرير الجرد الشامل وكشف الحساب وصافي الربح — الفترة: <b class="text-amber-300">${periodLabel}</b></p></div>
+      container.innerHTML = `
+        <div data-pdf-block class="black-gold-card rounded-2xl p-5 text-white flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <img src="LOGO.PNG" alt="AL-MAGIC" class="h-12 w-auto object-contain rounded-lg border border-amber-500/40 bg-black p-1" onerror="this.style.display='none'" />
+            <div>
+              <h3 class="text-lg font-extrabold gold-text">تقرير الجرد الشامل وصافي الربح — شركة الماجيك</h3>
+              <p class="text-xs text-zinc-400">الفترة: <b class="text-amber-300">${periodLabel}</b></p>
             </div>
-            <div class="text-left text-xs text-zinc-400"><div>تاريخ الطباعة: ${todayISO()}</div><div>الرصيد الافتتاحي: <b class="text-sky-400">${fmt(AUDIT_OPENING_NET_POSITION)} ج.م</b></div></div>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="bg-zinc-900/90 border border-sky-500/40 rounded-xl p-4"><p class="text-xs text-sky-300 font-bold">رصيد بداية المدة (الافتتاحي)</p><p class="text-2xl font-extrabold text-sky-400 mt-1">${fmt(AUDIT_OPENING_NET_POSITION)} ج.م</p></div>
-            <div class="bg-zinc-900/90 border border-amber-500/50 rounded-xl p-4"><p class="text-xs text-amber-300 font-bold">صافي المركز المالي الحالي</p><p class="text-2xl font-extrabold gold-text mt-1">${fmt(currentNetPosition)} ج.م</p></div>
-            <div class="bg-zinc-900/90 border ${periodNetChange >= 0 ? 'border-emerald-500/50' : 'border-rose-500/50'} rounded-xl p-4"><p class="text-xs ${periodNetChange >= 0 ? 'text-emerald-300' : 'text-rose-300'} font-bold">صافي الربح / التغير عن البداية</p><p class="text-2xl font-extrabold ${periodNetChange >= 0 ? 'text-emerald-400' : 'text-rose-400'} mt-1">${periodNetChange >= 0 ? '+' : ''}${fmt(periodNetChange)} ج.م</p></div>
+          <div class="text-left text-xs space-y-1">
+            <div>رصيد البداية المرجعي: <b class="text-sky-400">${fmt(AUDIT_OPENING_NET_POSITION)} ج.م</b></div>
+            <div>إجمالي الأصول: <b class="text-emerald-400">${fmt(d.assetsTotal)} ج.م</b></div>
+            <div>الالتزامات (الموردين): <b class="text-rose-400">${fmt(d.suppliersTotal)} ج.م</b></div>
           </div>
         </div>
-        <div data-pdf-block class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="bg-white rounded-2xl p-4 border gold-border"><div class="text-xs font-bold text-zinc-500">إجمالي المبيعات (للفترة)</div><div class="text-xl font-extrabold text-zinc-900 mt-1">${fmt(totalSales)} ج.م</div></div>
-          <div class="bg-white rounded-2xl p-4 border gold-border"><div class="text-xs font-bold text-zinc-500">مرتجعات المبيعات (للفترة)</div><div class="text-xl font-extrabold text-rose-700 mt-1">-${fmt(salesReturnsTotal)} ج.م</div></div>
-          <div class="bg-white rounded-2xl p-4 border gold-border"><div class="text-xs font-bold text-zinc-500">مرتجعات المشتريات (للفترة)</div><div class="text-xl font-extrabold text-emerald-700 mt-1">+${fmt(purchaseReturnsTotal)} ج.م</div></div>
-        </div>
-        <div data-pdf-block class="bg-white rounded-2xl border gold-border overflow-hidden">
-          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-bold text-sm flex justify-between"><span>1. كشف حساب النقدية والمحافظ الإلكترونية</span><span>الإجمالي: ${fmt(treasuryNet)} ج.م</span></div>
-          <table class="w-full text-xs text-right"><thead class="bg-zinc-100"><tr><th class="p-2.5 border">الخزينة / المحفظة</th><th class="p-2.5 border">إجمالي الوارد</th><th class="p-2.5 border">إجمالي المنصرف</th><th class="p-2.5 border">الرصيد المتاح</th></tr></thead><tbody>
-            <tr><td class="p-2.5 border font-bold">نقدياً (كاش)</td><td class="p-2.5 border text-emerald-700 font-bold">${fmt(t.cashIn)}</td><td class="p-2.5 border text-rose-600 font-bold">${fmt(t.cashOut)}</td><td class="p-2.5 border font-extrabold">${fmt(t.cashNet)} ج.م</td></tr>
-            <tr><td class="p-2.5 border font-bold">محفظة فودافون كاش</td><td class="p-2.5 border text-emerald-700 font-bold">${fmt(t.vfIn)}</td><td class="p-2.5 border text-rose-600 font-bold">${fmt(t.vfOut)}</td><td class="p-2.5 border font-extrabold">${fmt(t.vfNet)} ج.م</td></tr>
-            <tr><td class="p-2.5 border font-bold">محفظة اتصالات كاش</td><td class="p-2.5 border text-emerald-700 font-bold">${fmt(t.etIn)}</td><td class="p-2.5 border text-rose-600 font-bold">${fmt(t.etOut)}</td><td class="p-2.5 border font-extrabold">${fmt(t.etNet)} ج.م</td></tr>
-          </tbody></table>
-        </div>
-        <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden">
-          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-bold text-sm flex justify-between"><span>2. كشف حساب العملاء</span><span>الإجمالي: ${fmt(custBal)} ج.م</span></div>
-          <table class="w-full text-xs text-right"><thead class="bg-zinc-100"><tr><th class="p-2.5 border">#</th><th class="p-2.5 border">العميل</th><th class="p-2.5 border">الهاتف</th><th class="p-2.5 border">الرصيد الحالي</th></tr></thead><tbody>${db.customers.map((c,i)=>`<tr><td class="p-2 border">${i+1}</td><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border">${c.phone||'-'}</td><td class="p-2 border font-bold">${fmt(c.balance)} ج.م</td></tr>`).join('') || '<tr><td colspan="4" class="p-3 text-center text-zinc-400">لا يوجد عملاء</td></tr>'}</tbody></table>
-        </div>
-        <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden">
-          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-bold text-sm flex justify-between"><span>3. كشف حساب عملاء المصنعية</span><span>الإجمالي: ${fmt(mfgBal)} ج.م</span></div>
-          <table class="w-full text-xs text-right"><thead class="bg-zinc-100"><tr><th class="p-2.5 border">#</th><th class="p-2.5 border">العميل</th><th class="p-2.5 border">الهاتف</th><th class="p-2.5 border">صافي الرصيد</th></tr></thead><tbody>${db.manufacturing.map((c,i)=>`<tr><td class="p-2 border">${i+1}</td><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border">${c.phone||'-'}</td><td class="p-2 border font-bold">${fmt(c.balance)} ج.م</td></tr>`).join('') || '<tr><td colspan="4" class="p-3 text-center text-zinc-400">لا يوجد عملاء مصنعية</td></tr>'}</tbody></table>
-        </div>
-        <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden">
-          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-bold text-sm flex justify-between"><span>4. كشف حساب الشركاء</span><span>الإجمالي: ${fmt(partBal)} ج.م</span></div>
-          <table class="w-full text-xs text-right"><thead class="bg-zinc-100"><tr><th class="p-2.5 border">#</th><th class="p-2.5 border">الشريك</th><th class="p-2.5 border">الهاتف</th><th class="p-2.5 border">الرصيد</th></tr></thead><tbody>${(db.partners||[]).map((p,i)=>`<tr><td class="p-2 border">${i+1}</td><td class="p-2 border font-bold">${p.name}</td><td class="p-2 border">${p.phone||'-'}</td><td class="p-2 border font-bold">${fmt(p.balance)} ج.م</td></tr>`).join('') || '<tr><td colspan="4" class="p-3 text-center text-zinc-400">لا يوجد شركاء</td></tr>'}</tbody></table>
-        </div>
-        <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden">
-          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-bold text-sm flex justify-between"><span>5. كشف حساب الموردين</span><span>الإجمالي: ${fmt(suppBal)} ج.م</span></div>
-          <table class="w-full text-xs text-right"><thead class="bg-zinc-100"><tr><th class="p-2.5 border">#</th><th class="p-2.5 border">المورد</th><th class="p-2.5 border">الهاتف</th><th class="p-2.5 border">الرصيد المستحق</th></tr></thead><tbody>${db.suppliers.map((s,i)=>`<tr><td class="p-2 border">${i+1}</td><td class="p-2 border font-bold">${s.name}</td><td class="p-2 border">${s.phone||'-'}</td><td class="p-2 border font-bold text-rose-700">${fmt(s.balance)} ج.م</td></tr>`).join('') || '<tr><td colspan="4" class="p-3 text-center text-zinc-400">لا يوجد موردين</td></tr>'}</tbody></table>
-        </div>
-        <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden">
-          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-bold text-sm flex justify-between"><span>6. جرد المخزن (المنتجات التامة)</span><span>الإجمالي: ${fmt(invVal)} ج.م</span></div>
-          <table class="w-full text-xs text-right"><thead class="bg-zinc-100"><tr><th class="p-2.5 border">المنتج</th><th class="p-2.5 border">الكمية</th><th class="p-2.5 border">سعر الوحدة</th><th class="p-2.5 border">الإجمالي</th></tr></thead><tbody>${db.inventory.map(i=>`<tr><td class="p-2 border font-bold">${i.name}</td><td class="p-2 border">${fmt(i.qty)}</td><td class="p-2 border">${fmt(i.price)}</td><td class="p-2 border font-bold">${fmt(Number(i.qty)*Number(i.price))} ج.م</td></tr>`).join('') || '<tr><td colspan="4" class="p-3 text-center text-zinc-400">المخزن فارغ</td></tr>'}</tbody></table>
-        </div>
-        <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden">
-          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-bold text-sm flex justify-between"><span>7. جرد الخامات</span><span>الإجمالي: ${fmt(matVal)} ج.م</span></div>
-          <table class="w-full text-xs text-right"><thead class="bg-zinc-100"><tr><th class="p-2.5 border">الخامة</th><th class="p-2.5 border">الكمية</th><th class="p-2.5 border">سعر الوحدة</th><th class="p-2.5 border">الإجمالي</th></tr></thead><tbody>${db.materials.map(m=>`<tr><td class="p-2 border font-bold">${m.name}</td><td class="p-2 border">${fmt(m.qty)}</td><td class="p-2 border">${fmt(m.price)}</td><td class="p-2 border font-bold">${fmt(Number(m.qty)*Number(m.price))} ج.م</td></tr>`).join('') || '<tr><td colspan="4" class="p-3 text-center text-zinc-400">لا توجد خامات</td></tr>'}</tbody></table>
-        </div>
-        <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden">
-          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-bold text-sm flex justify-between"><span>8. فواتير المبيعات وفروق الأسعار (للفترة)</span><span>إجمالي الفروق: ${totalPriceDiff>=0?'+':''}${fmt(totalPriceDiff)} ج.م</span></div>
-          <table class="w-full text-xs text-right"><thead class="bg-zinc-100"><tr><th class="p-2 border">فاتورة</th><th class="p-2 border">التاريخ</th><th class="p-2 border">العميل</th><th class="p-2 border">الصنف</th><th class="p-2 border">الكمية</th><th class="p-2 border">سعر المخزن</th><th class="p-2 border">سعر البيع</th><th class="p-2 border">الفرق</th></tr></thead><tbody>${priceDiffRows.map(r=>`<tr><td class="p-2 border font-bold">#${r.invNum}</td><td class="p-2 border">${r.date}</td><td class="p-2 border">${r.customer}</td><td class="p-2 border">${r.item}</td><td class="p-2 border">${fmt(r.qty)}</td><td class="p-2 border">${fmt(r.stockPrice)}</td><td class="p-2 border">${fmt(r.sellPrice)}</td><td class="p-2 border font-bold ${r.diff>=0?'text-emerald-700':'text-rose-600'}">${r.diff>=0?'+':''}${fmt(r.diff)}</td></tr>`).join('') || '<tr><td colspan="8" class="p-3 text-center text-zinc-400">لا توجد فواتير في هذه الفترة</td></tr>'}</tbody></table>
-        </div>`;
-    }
 
-    function buildAuditWhatsAppText() {
-      const fromD = document.getElementById('audit-from')?.value || '';
-      const toD = document.getElementById('audit-to')?.value || '';
-      const periodLabel = (fromD || toD) ? `من ${fromD || 'البداية'} إلى ${toD || 'اليوم'}` : 'كامل المدة';
-      const custBal = db.customers.reduce((s, c) => s + (Number(c.balance) || 0), 0);
-      const mfgBal = db.manufacturing.reduce((s, c) => s + (Number(c.balance) || 0), 0);
-      const partBal = (db.partners || []).reduce((s, x) => s + (Number(x.balance) || 0), 0);
-      const suppBal = db.suppliers.reduce((s, x) => s + (Number(x.balance) || 0), 0);
-      const invVal = db.inventory.reduce((s, i) => s + (Number(i.qty) * Number(i.price)), 0);
-      const matVal = db.materials.reduce((s, m) => s + (Number(m.qty) * Number(m.price)), 0);
-      const t = getTreasuryTotals();
-      const treasuryNet = t.cashNet + t.vfNet + t.etNet;
-      const currentNetPosition = computeNetPosition();
-      const periodNetChange = currentNetPosition - AUDIT_OPENING_NET_POSITION;
-      return [
-        `*تقرير الجرد الشامل — شركة الماجيك لصناعة البلاستيك*`,
-        `الفترة: *${periodLabel}* | التاريخ: ${todayISO()}`,
-        `--------------------------------`,
-        `• رصيد بداية المدة: *${fmt(AUDIT_OPENING_NET_POSITION)} ج.م*`,
-        `• صافي المركز المالي الحالي: *${fmt(currentNetPosition)} ج.م*`,
-        `• صافي الربح / التغير: *${periodNetChange >= 0 ? '+' : ''}${fmt(periodNetChange)} ج.م*`,
-        `• الخزينة والمحافظ: *${fmt(treasuryNet)} ج.م* (كاش ${fmt(t.cashNet)} | فودافون ${fmt(t.vfNet)} | اتصالات ${fmt(t.etNet)})`,
-        `• العملاء: *${fmt(custBal)} ج.م* | المصنعية: *${fmt(mfgBal)} ج.م* | الشركاء: *${fmt(partBal)} ج.م*`,
-        `• الموردين: *${fmt(suppBal)} ج.م* | المخزن: *${fmt(invVal)} ج.م* | الخامات: *${fmt(matVal)} ج.م*`
-      ].join('\n');
+        <div data-pdf-block class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl p-4 border gold-border shadow-sm"><p class="text-xs text-zinc-500 font-bold">إجمالي النقدية والمحافظ</p><p class="text-xl font-extrabold text-zinc-900 mt-1">${fmt(d.totalTreasury)} ج.م</p></div>
+          <div class="bg-white rounded-2xl p-4 border gold-border shadow-sm"><p class="text-xs text-zinc-500 font-bold">إجمالي المبيعات (الفترة)</p><p class="text-xl font-extrabold text-emerald-700 mt-1">${fmt(d.salesTotal)} ج.م</p></div>
+          <div class="bg-white rounded-2xl p-4 border gold-border shadow-sm"><p class="text-xs text-zinc-500 font-bold">فروق أسعار البيع عن المخزن</p><p class="text-xl font-extrabold ${d.priceDiffTotal >= 0 ? 'text-amber-700' : 'text-rose-600'} mt-1">${fmt(d.priceDiffTotal)} ج.م</p></div>
+          <div class="black-gold-card rounded-2xl p-4 text-white"><p class="text-xs text-amber-300 font-bold">صافي المركز المالي (بعد الموردين)</p><p class="text-xl font-extrabold ${d.netPosition >= 0 ? 'text-emerald-400' : 'text-rose-400'} mt-1">${fmt(d.netPosition)} ج.م</p></div>
+        </div>
+
+        <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden shadow-sm">
+          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-bold text-sm flex justify-between"><span>1. جرد النقدية والمحافظ الإلكترونية</span><span>الإجمالي: ${fmt(d.totalTreasury)} ج.م</span></div>
+          <div class="overflow-x-auto"><table class="w-full text-xs text-right">
+            <thead class="bg-zinc-100"><tr><th class="p-2.5 border">الحساب</th><th class="p-2.5 border">الوارد</th><th class="p-2.5 border">المنصرف</th><th class="p-2.5 border">الصافي الحالي</th></tr></thead>
+            <tbody>
+              <tr><td class="p-2.5 border font-bold">نقدياً (كاش)</td><td class="p-2.5 border text-emerald-700">${fmt(d.t.cashIn)}</td><td class="p-2.5 border text-rose-600">${fmt(d.t.cashOut)}</td><td class="p-2.5 border font-extrabold">${fmt(d.t.cashNet)} ج.م</td></tr>
+              <tr><td class="p-2.5 border font-bold">فودافون كاش</td><td class="p-2.5 border text-emerald-700">${fmt(d.t.vfIn)}</td><td class="p-2.5 border text-rose-600">${fmt(d.t.vfOut)}</td><td class="p-2.5 border font-extrabold">${fmt(d.t.vfNet)} ج.م</td></tr>
+              <tr><td class="p-2.5 border font-bold">اتصالات كاش</td><td class="p-2.5 border text-emerald-700">${fmt(d.t.etIn)}</td><td class="p-2.5 border text-rose-600">${fmt(d.t.etOut)}</td><td class="p-2.5 border font-extrabold">${fmt(d.t.etNet)} ج.م</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+
+        <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden shadow-sm">
+          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-bold text-sm flex justify-between"><span>2. أرصدة العملاء والمصنعية والشركاء والموردين</span><span>صافي الأرصدة: ${fmt(d.customersTotal + d.mfgTotal + d.partnersTotal - d.suppliersTotal)} ج.م</span></div>
+          <div class="overflow-x-auto"><table class="w-full text-xs text-right">
+            <thead class="bg-zinc-100"><tr><th class="p-2.5 border">البند</th><th class="p-2.5 border">العدد</th><th class="p-2.5 border">النوع</th><th class="p-2.5 border">الإجمالي</th></tr></thead>
+            <tbody>
+              <tr><td class="p-2.5 border font-bold">العملاء</td><td class="p-2.5 border">${db.customers.length}</td><td class="p-2.5 border text-emerald-700">أصل (لنا)</td><td class="p-2.5 border font-bold">${fmt(d.customersTotal)} ج.م</td></tr>
+              <tr><td class="p-2.5 border font-bold">عملاء المصنعية</td><td class="p-2.5 border">${db.manufacturing.length}</td><td class="p-2.5 border text-emerald-700">صافي</td><td class="p-2.5 border font-bold">${fmt(d.mfgTotal)} ج.م</td></tr>
+              <tr><td class="p-2.5 border font-bold">الشركاء (جاري الشريك)</td><td class="p-2.5 border">${(db.partners || []).length}</td><td class="p-2.5 border text-emerald-700">أصل (لنا)</td><td class="p-2.5 border font-bold">${fmt(d.partnersTotal)} ج.م</td></tr>
+              <tr><td class="p-2.5 border font-bold">الموردين</td><td class="p-2.5 border">${db.suppliers.length}</td><td class="p-2.5 border text-rose-600">التزام (عليهم)</td><td class="p-2.5 border font-bold text-rose-600">${fmt(d.suppliersTotal)} ج.م</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+
+        <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden shadow-sm">
+          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-bold text-sm flex justify-between"><span>3. جرد المخزن (المنتجات التامة)</span><span>إجمالي القيمة: ${fmt(d.invValTotal)} ج.م</span></div>
+          <div class="overflow-x-auto"><table class="w-full text-xs text-right">
+            <thead class="bg-zinc-100"><tr><th class="p-2 border">#</th><th class="p-2 border">المنتج</th><th class="p-2 border">الكمية</th><th class="p-2 border">سعر الوحدة</th><th class="p-2 border">القيمة</th></tr></thead>
+            <tbody>
+              ${db.inventory.map((i, idx) => `<tr><td class="p-2 border">${idx+1}</td><td class="p-2 border font-bold">${i.name}</td><td class="p-2 border">${fmtQty(i.qty)} ${i.unit || ''}</td><td class="p-2 border">${fmt(i.price)}</td><td class="p-2 border font-bold">${fmt(Number(i.qty)*Number(i.price))} ج.م</td></tr>`).join('') || '<tr><td colspan="5" class="p-3 text-center text-zinc-400">لا توجد منتجات</td></tr>'}
+            </tbody>
+          </table></div>
+        </div>
+
+        <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden shadow-sm">
+          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-bold text-sm flex justify-between"><span>4. جرد الخامات</span><span>إجمالي القيمة: ${fmt(d.matValTotal)} ج.م</span></div>
+          <div class="overflow-x-auto"><table class="w-full text-xs text-right">
+            <thead class="bg-zinc-100"><tr><th class="p-2 border">#</th><th class="p-2 border">الخامة</th><th class="p-2 border">الكمية</th><th class="p-2 border">سعر الوحدة</th><th class="p-2 border">القيمة</th></tr></thead>
+            <tbody>
+              ${db.materials.map((m, idx) => `<tr><td class="p-2 border">${idx+1}</td><td class="p-2 border font-bold">${m.name}</td><td class="p-2 border">${fmtQty(m.qty)} ${m.unit || ''}</td><td class="p-2 border">${fmt(m.price)}</td><td class="p-2 border font-bold">${fmt(Number(m.qty)*Number(m.price))} ج.م</td></tr>`).join('') || '<tr><td colspan="5" class="p-3 text-center text-zinc-400">لا توجد خامات</td></tr>'}
+            </tbody>
+          </table></div>
+        </div>
+
+        <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden shadow-sm">
+          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-bold text-sm flex justify-between"><span>5. فواتير المبيعات وفروق الأسعار (${d.filteredInvoices.length} فاتورة)</span><span>إجمالي الفروق: ${fmt(d.priceDiffTotal)} ج.م</span></div>
+          <div class="overflow-x-auto"><table class="w-full text-xs text-right">
+            <thead class="bg-zinc-100"><tr><th class="p-2 border">رقم</th><th class="p-2 border">التاريخ</th><th class="p-2 border">العميل</th><th class="p-2 border">الإجمالي</th><th class="p-2 border">المدفوع</th><th class="p-2 border">المتبقي</th><th class="p-2 border">فرق السعر</th></tr></thead>
+            <tbody>
+              ${d.invoiceDiffRows.map(inv => `<tr><td class="p-2 border font-bold">#${inv.number}</td><td class="p-2 border">${inv.date}</td><td class="p-2 border">${inv.customerName}</td><td class="p-2 border font-bold">${fmt(inv.total)}</td><td class="p-2 border text-emerald-700">${fmt(inv.paid)}</td><td class="p-2 border text-rose-600">${fmt(inv.remaining)}</td><td class="p-2 border font-bold ${inv.invDiff >= 0 ? 'text-amber-700' : 'text-rose-600'}">${fmt(inv.invDiff)}</td></tr>`).join('') || '<tr><td colspan="7" class="p-3 text-center text-zinc-400">لا توجد فواتير في هذه الفترة</td></tr>'}
+            </tbody>
+          </table></div>
+        </div>
+
+        <div data-pdf-block class="bg-white rounded-2xl p-5 border-2 border-amber-500/50 shadow-sm space-y-2 text-sm">
+          <h4 class="font-extrabold text-zinc-900 mb-2">6. خلاصة صافي الربح والمركز المالي</h4>
+          <div class="flex justify-between border-b pb-1.5"><span>إجمالي المبيعات (الفترة):</span><b class="text-emerald-700">${fmt(d.salesTotal)} ج.م</b></div>
+          <div class="flex justify-between border-b pb-1.5"><span>إجمالي المشتريات (الفترة):</span><b class="text-rose-600">-${fmt(d.purchasesTotal)} ج.م</b></div>
+          <div class="flex justify-between border-b pb-1.5"><span>إجمالي المصروفات التشغيلية (الفترة):</span><b class="text-rose-600">-${fmt(d.expensesTotal)} ج.م</b></div>
+          <div class="flex justify-between border-b pb-1.5"><span>صافي ربح الفترة (مبيعات - مشتريات - مصروفات):</span><b class="${d.periodNetProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${fmt(d.periodNetProfit)} ج.م</b></div>
+          <div class="flex justify-between border-b pb-1.5"><span>صافي المركز المالي الحالي (أصول - موردين):</span><b class="text-zinc-900">${fmt(d.netPosition)} ج.م</b></div>
+          <div class="flex justify-between pt-1 text-base"><span>صافي الربح التراكمي بعد رصيد البداية (${fmt(AUDIT_OPENING_NET_POSITION)}):</span><b class="text-amber-700">${fmt(d.netProfitAfterOpening)} ج.م</b></div>
+        </div>
+      `;
     }
 
     async function sendAuditPdfWhatsApp(btnEl = null) {
+      const auditEl = document.getElementById('audit-content');
+      if (!auditEl || !auditEl.innerHTML.trim()) renderAudit();
       const origHTML = btnEl ? btnEl.innerHTML : '';
       if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري تجهيز PDF...'; }
 
       try {
-        const auditEl = document.getElementById('audit-content');
-        const fromD = document.getElementById('audit-from')?.value || '';
-        const toD = document.getElementById('audit-to')?.value || '';
-        const periodLabel = (fromD || toD) ? `من ${fromD || 'البداية'} إلى ${toD || 'اليوم'}` : 'كامل المدة';
-
+        const d = computeAuditData();
+        const periodLabel = (d.fromDate || d.toDate) ? `من ${d.fromDate || 'البداية'} إلى ${d.toDate || 'اليوم'}` : 'كل الفترات';
         const pdfBlob = await buildPaginatedPdfBlob(
           auditEl,
-          'تقرير الجرد الشامل — شركة الماجيك',
+          'الجرد الشامل وصافي الربح — شركة الماجيك',
           `الفترة: ${periodLabel}`,
           16
         );
-        const fileName = `الجرد_الشامل_الماجيك_${todayISO()}.pdf`;
+        const fileName = `الجرد_الشامل_${todayISO()}.pdf`;
         const file = new File([pdfBlob], fileName, { type: 'application/pdf' });
-        const caption = buildAuditWhatsAppText();
+        const caption = [
+          `*الجرد الشامل وصافي الربح — شركة الماجيك*`,
+          `الفترة: *${periodLabel}*`,
+          `إجمالي النقدية والمحافظ: *${fmt(d.totalTreasury)} ج.م*`,
+          `إجمالي المبيعات: *${fmt(d.salesTotal)} ج.م*`,
+          `صافي المركز المالي: *${fmt(d.netPosition)} ج.م*`
+        ].join('\n');
 
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           try {
@@ -2995,7 +3091,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 10000);
 
         window.open(`https://wa.me/?text=${encodeURIComponent(caption)}`, '_blank', 'noopener,noreferrer');
-        alert('تم تحميل ملف الجرد PDF على جهازك وفتح واتساب — أرفق الملف وأرسله.');
+        alert('تم تحميل ملف الجرد PDF على جهازك وفتح واتساب — أرفق ملف PDF وأرسله.');
       } finally {
         if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHTML; }
       }
@@ -3006,33 +3102,36 @@
       currentReport = type;
       document.querySelectorAll('.rep-btn').forEach(b => b.className = b.dataset.rep === type ? 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold btn-gold' : 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700');
       const box = document.getElementById('report-content');
-      const makeTable = (title, headers, rows) => `<h3 class="text-lg font-extrabold text-zinc-900 mb-4 border-b border-amber-500/30 pb-2">${title}</h3><table class="w-full text-sm text-right border-collapse"><thead class="bg-zinc-950 text-amber-400"><tr>${headers.map(h=>`<th class="p-2.5 border border-zinc-800">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${headers.length}" class="p-4 text-center text-zinc-400">لا توجد بيانات</td></tr>`}</tbody></table>`;
-      if (type === 'customers' || type === 'manufacturing' || type === 'suppliers' || type === 'partners') {
-        const titles = { customers: 'تقرير أرصدة العملاء', manufacturing: 'تقرير عملاء المصنعية', suppliers: 'تقرير أرصدة الموردين', partners: 'تقرير أرصدة الشركاء' };
-        box.innerHTML = makeTable(titles[type], ['#','الاسم','الهاتف','الرصيد','ملاحظات'], (db[type]||[]).map((p,i)=>`<tr><td class="p-2 border">${i+1}</td><td class="p-2 border font-bold">${p.name}</td><td class="p-2 border">${p.phone||'-'}</td><td class="p-2 border font-bold">${fmt(p.balance)} ج.م</td><td class="p-2 border">${p.notes||'-'}</td></tr>`));
+      const header = `<div class="border-b-2 border-amber-500/40 pb-3 mb-4 flex items-center justify-between"><div class="flex items-center gap-3"><img src="LOGO.PNG" alt="AL-MAGIC" class="h-12 w-auto object-contain rounded-lg border border-amber-500/30 bg-black p-1" onerror="this.style.display='none'" /><div><h3 class="text-lg font-extrabold text-zinc-900">شركة الماجيك لصناعة البلاستيك</h3><p class="text-xs text-zinc-500">تاريخ التقرير: ${todayISO()}</p></div></div><span class="text-xs font-bold px-3 py-1 rounded-full bg-zinc-950 text-amber-400 border border-amber-500/40">تقرير رسمي</span></div>`;
+      if (['customers','manufacturing','suppliers','partners'].includes(type)) {
+        const list = db[type] || [];
+        box.innerHTML = header + `<h4 class="font-bold mb-3">تقرير ${partyMeta[type].label}</h4><table class="w-full text-sm border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">#</th><th class="p-2 border">الاسم</th><th class="p-2 border">الهاتف</th><th class="p-2 border">الرصيد</th></tr></thead><tbody>${list.map((p,i)=>`<tr><td class="p-2 border">${i+1}</td><td class="p-2 border font-bold">${p.name}</td><td class="p-2 border">${p.phone||'-'}</td><td class="p-2 border font-bold">${fmt(p.balance)} ج.م</td></tr>`).join('')}</tbody></table>`;
       } else if (type === 'workers') {
-        box.innerHTML = makeTable('تقرير العمال والقبض الأسبوعي', ['#','الاسم','الوظيفة','القبض الأسبوعي','سُلف معلقة','خصومات معلقة','الصافي'], (db.workers||[]).map((w,i)=>{const st=getWorkerOpenStats(w.id);const net=(Number(w.weeklyWage)||0)-st.advance-st.deduct;return `<tr><td class="p-2 border">${i+1}</td><td class="p-2 border font-bold">${w.name}</td><td class="p-2 border">${w.role||'-'}</td><td class="p-2 border">${fmt(w.weeklyWage)}</td><td class="p-2 border">${fmt(st.advance)}</td><td class="p-2 border">${fmt(st.deduct)}</td><td class="p-2 border font-bold">${fmt(net)} ج.م</td></tr>`;}));
+        const list = db.workers || [];
+        box.innerHTML = header + `<h4 class="font-bold mb-3">تقرير العمال والقبض الأسبوعي</h4><table class="w-full text-sm border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">#</th><th class="p-2 border">الاسم</th><th class="p-2 border">الوظيفة</th><th class="p-2 border">القبض الأسبوعي</th><th class="p-2 border">السلف</th><th class="p-2 border">الخصومات</th><th class="p-2 border">الصافي</th></tr></thead><tbody>${list.map((w,i)=>{const st=getWorkerOpenStats(w.id);const net=(Number(w.weeklyWage)||0)-st.advance-st.deduct;return `<tr><td class="p-2 border">${i+1}</td><td class="p-2 border font-bold">${w.name}</td><td class="p-2 border">${w.role||'-'}</td><td class="p-2 border">${fmt(w.weeklyWage)}</td><td class="p-2 border">${fmt(st.advance)}</td><td class="p-2 border">${fmt(st.deduct)}</td><td class="p-2 border font-bold">${fmt(net)} ج.م</td></tr>`;}).join('')}</tbody></table>`;
       } else if (type === 'stock') {
-        box.innerHTML = makeTable('تقرير جرد المخزن والخامات', ['القسم','الصنف','الكمية','السعر','الإجمالي'], [...db.inventory.map(i=>`<tr><td class="p-2 border">مخزن</td><td class="p-2 border font-bold">${i.name}</td><td class="p-2 border">${fmt(i.qty)}</td><td class="p-2 border">${fmt(i.price)}</td><td class="p-2 border font-bold">${fmt(i.qty*i.price)} ج.م</td></tr>`), ...db.materials.map(m=>`<tr><td class="p-2 border">خامات</td><td class="p-2 border font-bold">${m.name}</td><td class="p-2 border">${fmt(m.qty)}</td><td class="p-2 border">${fmt(m.price)}</td><td class="p-2 border font-bold">${fmt(m.qty*m.price)} ج.م</td></tr>`)]);
+        box.innerHTML = header + `<h4 class="font-bold mb-2">المخزن (منتجات)</h4><table class="w-full text-sm border-collapse mb-6"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">المنتج</th><th class="p-2 border">الكمية</th><th class="p-2 border">السعر</th><th class="p-2 border">الإجمالي</th></tr></thead><tbody>${db.inventory.map(i=>`<tr><td class="p-2 border">${i.name}</td><td class="p-2 border">${fmt(i.qty)}</td><td class="p-2 border">${fmt(i.price)}</td><td class="p-2 border font-bold">${fmt(i.qty*i.price)} ج.م</td></tr>`).join('')}</tbody></table><h4 class="font-bold mb-2">الخامات</h4><table class="w-full text-sm border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">الخامة</th><th class="p-2 border">الكمية</th><th class="p-2 border">السعر</th><th class="p-2 border">الإجمالي</th></tr></thead><tbody>${db.materials.map(m=>`<tr><td class="p-2 border">${m.name}</td><td class="p-2 border">${fmt(m.qty)}</td><td class="p-2 border">${fmt(m.price)}</td><td class="p-2 border font-bold">${fmt(m.qty*m.price)} ج.م</td></tr>`).join('')}</tbody></table>`;
       } else if (type === 'treasury') {
-        box.innerHTML = makeTable('تقرير حركة الخزينة', ['التاريخ','الخزينة','النوع','المبلغ','البيان'], db.treasury.map(x=>`<tr><td class="p-2 border">${x.date}</td><td class="p-2 border">${walletLabel(x.wallet)}</td><td class="p-2 border font-bold">${x.type==='in'?'وارد':'منصرف'}</td><td class="p-2 border font-bold">${fmt(x.amount)} ج.م</td><td class="p-2 border">${x.note||'-'}</td></tr>`));
+        const t = getTreasuryTotals();
+        box.innerHTML = header + `<div class="grid grid-cols-3 gap-3 mb-4 text-sm"><div class="p-3 bg-zinc-950 text-amber-400 rounded-xl font-bold">كاش: ${fmt(t.cashNet)} ج.م</div><div class="p-3 bg-zinc-950 text-amber-400 rounded-xl font-bold">فودافون: ${fmt(t.vfNet)} ج.م</div><div class="p-3 bg-zinc-950 text-emerald-400 rounded-xl font-bold">اتصالات: ${fmt(t.etNet)} ج.م</div></div><table class="w-full text-sm border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">التاريخ</th><th class="p-2 border">الخزينة</th><th class="p-2 border">النوع</th><th class="p-2 border">المبلغ</th><th class="p-2 border">البيان</th></tr></thead><tbody>${db.treasury.map(x=>`<tr><td class="p-2 border">${x.date}</td><td class="p-2 border">${walletLabel(x.wallet)}</td><td class="p-2 border">${x.type==='in'?'وارد':'منصرف'}</td><td class="p-2 border font-bold">${fmt(x.amount)} ج.م</td><td class="p-2 border">${x.note||'-'}</td></tr>`).join('')}</tbody></table>`;
       } else if (type === 'sales') {
-        box.innerHTML = makeTable('تقرير المبيعات', ['رقم','التاريخ','العميل','الإجمالي','المدفوع','المتبقي'], db.invoices.map(x=>`<tr><td class="p-2 border">#${x.number}</td><td class="p-2 border">${x.date}</td><td class="p-2 border font-bold">${x.customerName}</td><td class="p-2 border">${fmt(x.total)}</td><td class="p-2 border">${fmt(x.paid)}</td><td class="p-2 border">${fmt(x.remaining)}</td></tr>`));
+        box.innerHTML = header + `<h4 class="font-bold mb-3">تقرير المبيعات</h4><table class="w-full text-sm border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">رقم</th><th class="p-2 border">التاريخ</th><th class="p-2 border">العميل</th><th class="p-2 border">الإجمالي</th><th class="p-2 border">المدفوع</th><th class="p-2 border">المتبقي</th></tr></thead><tbody>${db.invoices.map(inv=>`<tr><td class="p-2 border">#${inv.number}</td><td class="p-2 border">${inv.date}</td><td class="p-2 border">${inv.customerName}</td><td class="p-2 border font-bold">${fmt(inv.total)}</td><td class="p-2 border">${fmt(inv.paid)}</td><td class="p-2 border">${fmt(inv.remaining)}</td></tr>`).join('')}</tbody></table>`;
       } else if (type === 'purchases') {
-        box.innerHTML = makeTable('تقرير المشتريات', ['رقم','التاريخ','المورد','الإجمالي','المدفوع','المتبقي'], db.purchases.map(x=>`<tr><td class="p-2 border">#${x.number}</td><td class="p-2 border">${x.date}</td><td class="p-2 border font-bold">${x.supplierName}</td><td class="p-2 border">${fmt(x.total)}</td><td class="p-2 border">${fmt(x.paid)}</td><td class="p-2 border">${fmt(x.remaining)}</td></tr>`));
+        box.innerHTML = header + `<h4 class="font-bold mb-3">تقرير المشتريات</h4><table class="w-full text-sm border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">رقم</th><th class="p-2 border">التاريخ</th><th class="p-2 border">المورد</th><th class="p-2 border">الإجمالي</th><th class="p-2 border">المدفوع</th><th class="p-2 border">المتبقي</th></tr></thead><tbody>${db.purchases.map(p=>`<tr><td class="p-2 border">#${p.number}</td><td class="p-2 border">${p.date}</td><td class="p-2 border">${p.supplierName}</td><td class="p-2 border font-bold">${fmt(p.total)}</td><td class="p-2 border">${fmt(p.paid)}</td><td class="p-2 border">${fmt(p.remaining)}</td></tr>`).join('')}</tbody></table>`;
       } else if (type === 'returns') {
-        box.innerHTML = makeTable('تقرير مرتجعات الفواتير', ['رقم','التاريخ','النوع','الفاتورة','الطرف','القيمة','ملاحظات'], (db.invoiceReturns||[]).map(r=>`<tr><td class="p-2 border">#${r.returnNumber}</td><td class="p-2 border">${r.date}</td><td class="p-2 border font-bold">${r.kind==='sale'?'مبيعات':'مشتريات'}</td><td class="p-2 border">#${r.invoiceNumber}</td><td class="p-2 border">${r.partyName}</td><td class="p-2 border font-bold text-rose-700">${fmt(r.total)} ج.م</td><td class="p-2 border">${r.note||'-'}</td></tr>`));
+        const list = db.invoiceReturns || [];
+        box.innerHTML = header + `<h4 class="font-bold mb-3">تقرير مرتجعات الفواتير</h4><table class="w-full text-sm border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">رقم المرتجع</th><th class="p-2 border">التاريخ</th><th class="p-2 border">النوع</th><th class="p-2 border">الفاتورة</th><th class="p-2 border">الطرف</th><th class="p-2 border">القيمة</th></tr></thead><tbody>${list.map(r=>`<tr><td class="p-2 border">#${r.returnNumber}</td><td class="p-2 border">${r.date}</td><td class="p-2 border">${r.kind==='sale'?'مبيعات':'مشتريات'}</td><td class="p-2 border">#${r.invoiceNumber}</td><td class="p-2 border">${r.partyName}</td><td class="p-2 border font-bold">${fmt(r.total)} ج.م</td></tr>`).join('')}</tbody></table>`;
       }
     }
 
-    // ==================== BACKUP & RESET ====================
+    // ==================== BACKUP & CLEAR ====================
     function exportBackup() {
       if (!isAdmin()) return;
       db.lastBackupDate = todayISO();
       appendAuditLog('تصدير نسخة احتياطية', 'النظام', todayISO());
-      saveDB();
       const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `magic-backup-${todayISO()}.json`; a.click();
+      saveDB();
     }
     function triggerImportBackup() { if (!isAdmin()) return; document.getElementById('import-backup-input').click(); }
     function importBackup(e) {
@@ -3041,17 +3140,18 @@
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          db = { ...emptyDB(), ...JSON.parse(reader.result) };
+          const parsed = JSON.parse(reader.result);
+          if (!confirm('استبدال البيانات الحالية بالنسخة الاحتياطية؟')) return;
+          db = { ...emptyDB(), ...parsed };
           appendAuditLog('استيراد نسخة احتياطية', 'النظام', file.name);
-          saveDB();
-          alert('تم استيراد النسخة الاحتياطية ومزامنتها مع السحابة بنجاح.');
-        } catch (err) { alert('ملف غير صالح.'); }
+          saveDB(); alert('تم الاستيراد بنجاح!');
+        } catch (err) { alert('ملف غير صالح!'); }
       };
-      reader.readAsText(file);
+      reader.readAsText(file); e.target.value = '';
     }
     function clearAllData() {
       if (!requirePassword('مسح جميع البيانات')) return;
-      if (!confirm('تحذير: سيتم مسح جميع البيانات من الجهاز والسحابة!')) return;
+      if (!confirm('تحذير: سيتم مسح جميع البيانات نهائياً من الجهاز والسحابة!')) return;
       db = emptyDB(); saveDB();
     }
 
@@ -3060,7 +3160,6 @@
       renderWorkers(); renderInventory(); renderMaterials(); renderProduction(); renderTreasury();
       renderInvoices(); renderPurchases(); renderInvoiceReturns();
       if (!document.getElementById('sec-audit').classList.contains('hidden')) renderAudit();
-      if (!document.getElementById('sec-reports').classList.contains('hidden')) renderReport(currentReport);
       if (!document.getElementById('sec-users').classList.contains('hidden')) renderUsers();
     }
 
