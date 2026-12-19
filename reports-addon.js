@@ -1,0 +1,308 @@
+/* ============================================================
+   reports-addon.js
+   تقارير إضافية لشركة الماجيك:
+   1) كارت صنف / تقرير حركة لكل صنف في المخزن (المنتجات)
+   2) كارت صنف / تقرير حركة لكل صنف في الخامات
+   3) تقرير يومية الخزينة (كاش + فودافون + اتصالات) يوم بيوم
+   يتحمل بعد السكريبت الرئيسي: <script src="reports-addon.js"></script>
+   ============================================================ */
+(function () {
+  const N = (v) => Number(v) || 0;
+  const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+  const RP = {
+    item: { from: '', to: '', itemId: { inventory: 'all', materials: 'all' } },
+    daily: { from: '', to: todayISO(), wallet: 'all', details: true }
+  };
+  (function () {
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    RP.daily.from = d.toISOString().split('T')[0];
+  })();
+
+  // ---------- حركات الصنف ----------
+  function getItemMovements(stockType, itemId) {
+    const mv = [];
+    if (stockType === 'inventory') {
+      (db.invoices || []).forEach((inv) => (inv.items || []).forEach((it) => {
+        if (it.prodId === itemId) mv.push({ date: inv.date, kind: 'بيع', ref: `فاتورة #${inv.number} - ${inv.customerName}`, inQ: 0, outQ: N(it.qty) });
+      }));
+      (db.production || []).forEach((po) => (po.products || []).forEach((p) => {
+        if (p.prodId === itemId) mv.push({ date: po.date, kind: 'إنتاج', ref: `أمر تشغيل #${po.number}`, inQ: N(p.qty), outQ: 0 });
+      }));
+      (db.returns || []).forEach((r) => {
+        if (r.prodId === itemId && r.addToStock !== false) mv.push({ date: r.date, kind: 'مرتجع مبيعات', ref: `مرتجع #${r.number} - ${r.customerName}`, inQ: N(r.qty), outQ: 0 });
+      });
+    } else {
+      (db.purchases || []).forEach((pur) => (pur.items || []).forEach((it) => {
+        if (it.matId === itemId) mv.push({ date: pur.date, kind: 'شراء', ref: `فاتورة مشتريات #${pur.number} - ${pur.supplierName}`, inQ: N(it.qty), outQ: 0 });
+      }));
+      (db.production || []).forEach((po) => {
+        (po.materials || []).forEach((m) => {
+          if (m.matId === itemId) mv.push({ date: po.date, kind: 'سحب للتشغيل', ref: `أمر تشغيل #${po.number}`, inQ: 0, outQ: N(m.qty) });
+        });
+        if (po.scrapMatId === itemId && N(po.scrapQty) > 0) mv.push({ date: po.date, kind: 'كسر / راجع', ref: `أمر تشغيل #${po.number}`, inQ: N(po.scrapQty), outQ: 0 });
+      });
+      (db.purchaseReturns || []).forEach((r) => {
+        if (r.matId === itemId) mv.push({ date: r.date, kind: 'مرتجع مشتريات', ref: `مرتجع #${r.number} - ${r.supplierName}`, inQ: 0, outQ: N(r.qty) });
+      });
+    }
+    (db.stockAdjustments || []).forEach((a) => {
+      if (a.stockType === stockType && a.itemId === itemId && N(a.diff) !== 0) {
+        mv.push({ date: a.date, kind: 'تسوية جرد', ref: a.note || 'تسوية جرد فعلي', inQ: a.diff > 0 ? N(a.diff) : 0, outQ: a.diff < 0 ? Math.abs(N(a.diff)) : 0 });
+      }
+    });
+    return mv
+      .map((m, i) => ({ ...m, _i: i }))
+      .sort((a, b) => (a.date || '').localeCompare(b.date || '') || a._i - b._i);
+  }
+
+  function itemStats(stockType, item, from, to) {
+    const mv = getItemMovements(stockType, item.id);
+    const net = mv.reduce((s, m) => s + m.inQ - m.outQ, 0);
+    const open0 = N(item.qty) - net; // رصيد أول الحركات (محسوب من الرصيد الحالي)
+    let before = 0, inP = 0, outP = 0;
+    const periodRows = [];
+    mv.forEach((m) => {
+      if (from && m.date < from) before += m.inQ - m.outQ;
+      else if (!to || m.date <= to) { inP += m.inQ; outP += m.outQ; periodRows.push(m); }
+    });
+    const openP = open0 + before;
+    return { mv, periodRows, open0: r2(open0), openP: r2(openP), inP: r2(inP), outP: r2(outP), closeP: r2(openP + inP - outP) };
+  }
+
+  // ---------- تقرير الصنف ----------
+  function renderItemReport(stockType) {
+    const el = document.getElementById('report-content');
+    const items = db[stockType] || [];
+    const f = RP.item;
+    let selId = f.itemId[stockType];
+    if (selId !== 'all' && !items.find((x) => x.id === selId)) selId = f.itemId[stockType] = 'all';
+    const title = stockType === 'inventory' ? 'تقرير أصناف المخزن (المنتجات)' : 'تقرير أصناف الخامات';
+    const period = (f.from || f.to) ? `من ${f.from || 'البداية'} إلى ${f.to || 'اليوم'}` : 'كل المدة';
+
+    const filters = `
+      <div class="no-print flex flex-wrap items-end gap-2 mb-4 bg-zinc-50 p-3 rounded-xl border">
+        <div><label class="block text-xs font-bold text-zinc-600 mb-1">الصنف</label>
+          <select id="rp-item" onchange="rpApplyItem('${stockType}')" class="px-3 py-2 border rounded-xl text-sm font-bold">
+            <option value="all">كل الأصناف (ملخص)</option>
+            ${items.map((i) => `<option value="${i.id}" ${i.id === selId ? 'selected' : ''}>${i.name}</option>`).join('')}
+          </select></div>
+        <div><label class="block text-xs font-bold text-zinc-600 mb-1">من</label><input type="date" id="rp-from" value="${f.from}" onchange="rpApplyItem('${stockType}')" class="px-3 py-2 border rounded-xl text-sm" /></div>
+        <div><label class="block text-xs font-bold text-zinc-600 mb-1">إلى</label><input type="date" id="rp-to" value="${f.to}" onchange="rpApplyItem('${stockType}')" class="px-3 py-2 border rounded-xl text-sm" /></div>
+        <button type="button" onclick="rpResetItem('${stockType}')" class="px-3 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-bold">كل المدة</button>
+      </div>`;
+
+    if (!items.length) {
+      el.innerHTML = `<h3 class="font-extrabold text-lg mb-4">${title}</h3>${filters}<p class="text-center text-zinc-400 py-8">لا توجد أصناف</p>`;
+      return;
+    }
+
+    if (selId === 'all') {
+      let tIn = 0, tOut = 0, tVal = 0;
+      const rows = items.map((it, idx) => {
+        const s = itemStats(stockType, it, f.from, f.to);
+        const val = s.closeP * N(it.price);
+        tIn += s.inP; tOut += s.outP; tVal += val;
+        return `<tr>
+          <td class="p-2 border">${idx + 1}</td>
+          <td class="p-2 border font-bold">${it.name}</td>
+          <td class="p-2 border">${it.unit || ''}</td>
+          <td class="p-2 border">${fmtQty(s.openP)}</td>
+          <td class="p-2 border text-emerald-700 font-bold">${fmtQty(s.inP)}</td>
+          <td class="p-2 border text-rose-700 font-bold">${fmtQty(s.outP)}</td>
+          <td class="p-2 border font-extrabold">${fmtQty(s.closeP)}</td>
+          <td class="p-2 border">${fmt(it.price)}</td>
+          <td class="p-2 border font-bold">${fmt(val)} ج.م</td>
+        </tr>`;
+      }).join('');
+      el.innerHTML = `
+        <h3 class="font-extrabold text-lg mb-1">${title}</h3>
+        <p class="text-xs text-zinc-500 mb-3">الفترة: ${period} | تاريخ التقرير: ${todayISO()}</p>
+        ${filters}
+        <div class="overflow-x-auto"><table class="w-full text-sm border-collapse">
+          <thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">#</th><th class="p-2 border text-right">الصنف</th><th class="p-2 border text-right">الوحدة</th><th class="p-2 border text-right">رصيد أول الفترة</th><th class="p-2 border text-right">وارد</th><th class="p-2 border text-right">صادر</th><th class="p-2 border text-right">رصيد آخر الفترة</th><th class="p-2 border text-right">سعر الوحدة</th><th class="p-2 border text-right">القيمة</th></tr></thead>
+          <tbody>${rows}</tbody>
+          <tfoot><tr class="bg-amber-50 font-extrabold"><td colspan="4" class="p-2 border">الإجمالي</td><td class="p-2 border text-emerald-700">${fmtQty(r2(tIn))}</td><td class="p-2 border text-rose-700">${fmtQty(r2(tOut))}</td><td class="p-2 border">-</td><td class="p-2 border">-</td><td class="p-2 border">${fmt(tVal)} ج.م</td></tr></tfoot>
+        </table></div>
+        <p class="text-[11px] text-zinc-500 mt-3">اختر صنفاً من القائمة لعرض كارت الصنف التفصيلي (كل حركة بتاريخها ورصيدها).</p>`;
+      return;
+    }
+
+    const it = items.find((x) => x.id === selId);
+    const s = itemStats(stockType, it, f.from, f.to);
+    let run = s.openP;
+    const rows = s.periodRows.map((m) => {
+      run = r2(run + m.inQ - m.outQ);
+      return `<tr>
+        <td class="p-2 border whitespace-nowrap">${m.date}</td>
+        <td class="p-2 border font-bold">${m.kind}</td>
+        <td class="p-2 border">${m.ref}</td>
+        <td class="p-2 border text-emerald-700 font-bold">${m.inQ ? fmtQty(m.inQ) : '-'}</td>
+        <td class="p-2 border text-rose-700 font-bold">${m.outQ ? fmtQty(m.outQ) : '-'}</td>
+        <td class="p-2 border font-extrabold bg-amber-50/60">${fmtQty(run)}</td>
+      </tr>`;
+    }).join('');
+
+    el.innerHTML = `
+      <h3 class="font-extrabold text-lg mb-1">كارت صنف: ${it.name}</h3>
+      <p class="text-xs text-zinc-500 mb-3">${stockType === 'inventory' ? 'مخزن المنتجات' : 'الخامات'} | الفترة: ${period} | تاريخ التقرير: ${todayISO()}</p>
+      ${filters}
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4 text-center text-xs">
+        <div class="bg-zinc-950 text-white rounded-xl p-3"><div class="text-zinc-400">رصيد أول الفترة</div><div class="text-base font-extrabold text-sky-400">${fmtQty(s.openP)} ${it.unit || ''}</div></div>
+        <div class="bg-zinc-950 text-white rounded-xl p-3"><div class="text-zinc-400">إجمالي الوارد</div><div class="text-base font-extrabold text-emerald-400">${fmtQty(s.inP)}</div></div>
+        <div class="bg-zinc-950 text-white rounded-xl p-3"><div class="text-zinc-400">إجمالي الصادر</div><div class="text-base font-extrabold text-rose-400">${fmtQty(s.outP)}</div></div>
+        <div class="bg-zinc-950 text-white rounded-xl p-3"><div class="text-zinc-400">رصيد آخر الفترة</div><div class="text-base font-extrabold text-amber-400">${fmtQty(s.closeP)}</div></div>
+        <div class="bg-zinc-950 text-white rounded-xl p-3"><div class="text-zinc-400">الرصيد الحالي بالمخزن</div><div class="text-base font-extrabold">${fmtQty(it.qty)}</div></div>
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-sm border-collapse">
+        <thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border text-right">التاريخ</th><th class="p-2 border text-right">النوع</th><th class="p-2 border text-right">البيان</th><th class="p-2 border text-right">وارد</th><th class="p-2 border text-right">صادر</th><th class="p-2 border text-right">الرصيد</th></tr></thead>
+        <tbody>
+          <tr class="bg-sky-50"><td class="p-2 border" colspan="5">رصيد أول الفترة</td><td class="p-2 border font-extrabold">${fmtQty(s.openP)}</td></tr>
+          ${rows || '<tr><td colspan="6" class="p-4 text-center text-zinc-400">لا توجد حركات في هذه الفترة</td></tr>'}
+        </tbody>
+      </table></div>
+      <p class="text-[11px] text-zinc-500 mt-3">ملاحظة: رصيد أول الفترة محسوب من الرصيد الحالي ناقص الحركات المسجلة. أي تعديل يدوي على الكمية من شاشة تعديل الصنف يدخل ضمن رصيد أول الحركات، فاستخدم «الجرد الفعلي والتسوية» عشان يظهر في الكارت.</p>`;
+  }
+
+  window.rpApplyItem = function (stockType) {
+    RP.item.itemId[stockType] = document.getElementById('rp-item').value;
+    RP.item.from = document.getElementById('rp-from').value;
+    RP.item.to = document.getElementById('rp-to').value;
+    renderReport('itemcard_' + stockType);
+  };
+  window.rpResetItem = function (stockType) {
+    RP.item.from = ''; RP.item.to = '';
+    renderReport('itemcard_' + stockType);
+  };
+
+  // ---------- يومية الخزينة والمحافظ ----------
+  function renderDailyReport() {
+    const el = document.getElementById('report-content');
+    const f = RP.daily;
+    const wallets = ['cash', 'vodafone', 'etisalat'];
+    const all = (db.treasury || []).map((t, i) => ({ ...t, _i: i }));
+    const sel = f.wallet === 'all' ? all : all.filter((t) => t.wallet === f.wallet);
+    const signed = (t) => (t.type === 'in' ? N(t.amount) : -N(t.amount));
+    const netBefore = (list, date) => list.filter((t) => t.date < date).reduce((s, t) => s + signed(t), 0);
+    const netUpTo = (list, date) => list.filter((t) => t.date <= date).reduce((s, t) => s + signed(t), 0);
+
+    const days = [...new Set(sel.filter((t) => (!f.from || t.date >= f.from) && (!f.to || t.date <= f.to)).map((t) => t.date))].sort();
+    const wLabel = f.wallet === 'all' ? 'كل الخزائن والمحافظ' : walletLabel(f.wallet);
+    const period = `من ${f.from || 'البداية'} إلى ${f.to || 'اليوم'}`;
+    const periodOpen = f.from ? netBefore(sel, f.from) : 0;
+
+    let totIn = 0, totOut = 0;
+    const dayData = days.map((day) => {
+      const tx = sel.filter((t) => t.date === day).sort((a, b) => a._i - b._i);
+      const open = netBefore(sel, day);
+      const dIn = tx.filter((t) => t.type === 'in').reduce((s, t) => s + N(t.amount), 0);
+      const dOut = tx.filter((t) => t.type === 'out').reduce((s, t) => s + N(t.amount), 0);
+      totIn += dIn; totOut += dOut;
+      const perWallet = f.wallet === 'all' ? wallets.map((w) => netUpTo(all.filter((t) => t.wallet === w), day)) : null;
+      return { day, tx, open, dIn, dOut, close: open + dIn - dOut, perWallet };
+    });
+    const periodClose = periodOpen + totIn - totOut;
+
+    const filters = `
+      <div class="no-print flex flex-wrap items-end gap-2 mb-4 bg-zinc-50 p-3 rounded-xl border">
+        <div><label class="block text-xs font-bold text-zinc-600 mb-1">الخزينة / المحفظة</label>
+          <select id="rpd-wallet" onchange="rpApplyDaily()" class="px-3 py-2 border rounded-xl text-sm font-bold">
+            <option value="all" ${f.wallet === 'all' ? 'selected' : ''}>الكل (كاش + المحافظ)</option>
+            <option value="cash" ${f.wallet === 'cash' ? 'selected' : ''}>نقدياً (كاش)</option>
+            <option value="vodafone" ${f.wallet === 'vodafone' ? 'selected' : ''}>فودافون كاش</option>
+            <option value="etisalat" ${f.wallet === 'etisalat' ? 'selected' : ''}>اتصالات كاش</option>
+          </select></div>
+        <div><label class="block text-xs font-bold text-zinc-600 mb-1">من</label><input type="date" id="rpd-from" value="${f.from}" onchange="rpApplyDaily()" class="px-3 py-2 border rounded-xl text-sm" /></div>
+        <div><label class="block text-xs font-bold text-zinc-600 mb-1">إلى</label><input type="date" id="rpd-to" value="${f.to}" onchange="rpApplyDaily()" class="px-3 py-2 border rounded-xl text-sm" /></div>
+        <label class="flex items-center gap-2 text-xs font-bold text-zinc-700 pb-2 cursor-pointer"><input type="checkbox" id="rpd-details" ${f.details ? 'checked' : ''} onchange="rpApplyDaily()" class="w-4 h-4 accent-amber-600" /> إظهار تفاصيل الحركات</label>
+        <button type="button" onclick="rpTodayDaily()" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold">اليوم فقط</button>
+      </div>`;
+
+    const summaryRows = dayData.map((d) => `<tr>
+      <td class="p-2 border whitespace-nowrap font-bold">${d.day}</td>
+      <td class="p-2 border">${fmt(d.open)}</td>
+      <td class="p-2 border text-emerald-700 font-bold">${fmt(d.dIn)}</td>
+      <td class="p-2 border text-rose-700 font-bold">${fmt(d.dOut)}</td>
+      <td class="p-2 border font-extrabold bg-amber-50/60">${fmt(d.close)}</td>
+      ${d.perWallet ? d.perWallet.map((v) => `<td class="p-2 border text-xs">${fmt(v)}</td>`).join('') : ''}
+    </tr>`).join('');
+
+    const detailsHtml = f.details ? dayData.map((d) => {
+      const dateObj = new Date(d.day + 'T00:00:00');
+      const dayName = isNaN(dateObj) ? '' : dateObj.toLocaleDateString('ar-EG', { weekday: 'long' });
+      return `<div class="border gold-border rounded-xl overflow-hidden mb-3 text-xs" style="break-inside:avoid;">
+        <div class="bg-zinc-950 text-amber-400 px-3 py-2 font-extrabold flex flex-wrap justify-between gap-2">
+          <span>${dayName} ${d.day}</span>
+          <span>أول اليوم: ${fmt(d.open)} | وارد: ${fmt(d.dIn)} | منصرف: ${fmt(d.dOut)} | آخر اليوم: ${fmt(d.close)} ج.م</span>
+        </div>
+        <table class="w-full text-right border-collapse"><thead><tr class="bg-zinc-100"><th class="p-2 border">الخزينة</th><th class="p-2 border">النوع</th><th class="p-2 border">المبلغ</th><th class="p-2 border">البيان</th></tr></thead><tbody>
+          ${d.tx.map((t) => `<tr><td class="p-2 border"><span class="px-2 py-0.5 rounded text-[11px] font-bold ${walletBadgeClass(t.wallet)}">${walletShort(t.wallet)}</span></td><td class="p-2 border font-bold ${t.type === 'in' ? 'text-emerald-700' : 'text-rose-700'}">${t.type === 'in' ? 'وارد (+)' : 'منصرف (-)'}</td><td class="p-2 border font-bold">${fmt(t.amount)}</td><td class="p-2 border">${t.note || '-'}</td></tr>`).join('')}
+        </tbody></table>
+      </div>`;
+    }).join('') : '';
+
+    el.innerHTML = `
+      <h3 class="font-extrabold text-lg mb-1">تقرير يومية الخزينة والمحافظ</h3>
+      <p class="text-xs text-zinc-500 mb-3">${wLabel} | الفترة: ${period} | تاريخ التقرير: ${todayISO()}</p>
+      ${filters}
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4 text-center text-xs">
+        <div class="bg-zinc-950 text-white rounded-xl p-3"><div class="text-zinc-400">رصيد أول الفترة</div><div class="text-base font-extrabold text-sky-400">${fmt(periodOpen)} ج.م</div></div>
+        <div class="bg-zinc-950 text-white rounded-xl p-3"><div class="text-zinc-400">إجمالي الوارد</div><div class="text-base font-extrabold text-emerald-400">${fmt(totIn)} ج.م</div></div>
+        <div class="bg-zinc-950 text-white rounded-xl p-3"><div class="text-zinc-400">إجمالي المنصرف</div><div class="text-base font-extrabold text-rose-400">${fmt(totOut)} ج.م</div></div>
+        <div class="bg-zinc-950 text-white rounded-xl p-3"><div class="text-zinc-400">رصيد آخر الفترة</div><div class="text-base font-extrabold text-amber-400">${fmt(periodClose)} ج.م</div></div>
+      </div>
+      <div class="overflow-x-auto mb-4"><table class="w-full text-sm border-collapse">
+        <thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border text-right">اليوم</th><th class="p-2 border text-right">رصيد أول اليوم</th><th class="p-2 border text-right">وارد</th><th class="p-2 border text-right">منصرف</th><th class="p-2 border text-right">رصيد آخر اليوم</th>${f.wallet === 'all' ? '<th class="p-2 border text-right text-xs">كاش</th><th class="p-2 border text-right text-xs">فودافون</th><th class="p-2 border text-right text-xs">اتصالات</th>' : ''}</tr></thead>
+        <tbody>${summaryRows || `<tr><td colspan="${f.wallet === 'all' ? 8 : 5}" class="p-6 text-center text-zinc-400">لا توجد حركات في هذه الفترة</td></tr>`}</tbody>
+      </table></div>
+      ${detailsHtml}`;
+  }
+
+  window.rpApplyDaily = function () {
+    RP.daily.wallet = document.getElementById('rpd-wallet').value;
+    RP.daily.from = document.getElementById('rpd-from').value;
+    RP.daily.to = document.getElementById('rpd-to').value;
+    RP.daily.details = document.getElementById('rpd-details').checked;
+    renderReport('daily');
+  };
+  window.rpTodayDaily = function () {
+    RP.daily.from = todayISO(); RP.daily.to = todayISO();
+    renderReport('daily');
+  };
+
+  // ---------- ربط التقارير الجديدة بقسم التقارير ----------
+  const CUSTOM = {
+    itemcard_inventory: () => renderItemReport('inventory'),
+    itemcard_materials: () => renderItemReport('materials'),
+    daily: () => renderDailyReport()
+  };
+  const origRenderReport = window.renderReport;
+  window.renderReport = function (type) {
+    if (!CUSTOM[type]) return origRenderReport(type);
+    currentReport = type;
+    document.querySelectorAll('.rep-btn').forEach((b) => {
+      b.className = b.dataset.rep === type
+        ? 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold btn-gold'
+        : 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700';
+    });
+    CUSTOM[type]();
+  };
+
+  // الأزرار الجديدة
+  const firstBtn = document.querySelector('#sec-reports .rep-btn');
+  if (firstBtn && !document.querySelector('[data-rep="daily"]')) {
+    [
+      ['itemcard_inventory', 'تقرير أصناف المخزن'],
+      ['itemcard_materials', 'تقرير أصناف الخامات'],
+      ['daily', 'يومية الخزينة والمحافظ']
+    ].forEach(([key, label]) => {
+      const b = document.createElement('button');
+      b.className = 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700';
+      b.dataset.rep = key;
+      b.textContent = label;
+      b.onclick = () => window.renderReport(key);
+      firstBtn.parentElement.appendChild(b);
+    });
+  }
+})();
