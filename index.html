@@ -3211,15 +3211,16 @@
               </div>
             </div>
             <div class="text-left">
-              <span class="text-xs text-zinc-400 block">صافي الربح التقديري</span>
+              <span class="text-xs text-zinc-400 block">صافي الربح التقديري</span><span class="text-[10px] text-zinc-500 block">المركز في نهاية الفترة (${fmt(d.closingNet)}) − المركز في بدايتها (${fmt(d.openingNet)})</span>
               <span class="text-2xl font-extrabold ${d.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmt(d.netProfit)} ج.م</span>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
             <div class="bg-zinc-900/90 border border-amber-500/30 rounded-xl p-4"><p class="text-xs text-zinc-400">إجمالي الأصول (خزينة + أرصدة + مخزون + خامات)</p><p class="text-xl font-extrabold text-amber-400 mt-1">${fmt(d.assets)} ج.م</p></div>
             <div class="bg-zinc-900/90 border border-rose-500/30 rounded-xl p-4"><p class="text-xs text-zinc-400">إجمالي الالتزامات (الموردين)</p><p class="text-xl font-extrabold text-rose-400 mt-1">${fmt(d.liabilities)} ج.م</p></div>
             <div class="bg-zinc-900/90 border border-emerald-500/30 rounded-xl p-4"><p class="text-xs text-zinc-400">صافي المركز المالي الحالي</p><p class="text-xl font-extrabold text-emerald-400 mt-1">${fmt(d.netPosition)} ج.م</p></div>
+            <div class="bg-zinc-900/90 border border-sky-500/30 rounded-xl p-4"><p class="text-xs text-zinc-400">${d.hasFrom ? 'صافي المركز المالي في ' + d.from : 'صافي المركز الافتتاحي (ثابت)'}</p><p class="text-xl font-extrabold text-sky-400 mt-1">${fmt(d.openingNet)} ج.م</p></div>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
