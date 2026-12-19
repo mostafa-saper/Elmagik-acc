@@ -2008,13 +2008,14 @@
       if (!list.length) { tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-zinc-400">لا توجد أصناف</td></tr>`; return; }
       tbody.innerHTML = list.map((i, idx) => {
         const minQ = Number(i.minQty) || 0;
-        const isLow = minQ > 0 && Number(i.qty) <= minQ;
+        const isNeg = Number(i.qty) < 0;
+        const isLow = isNeg || (minQ > 0 && Number(i.qty) <= minQ);
         return `
         <tr class="hover:bg-amber-50/40 ${isLow ? 'bg-rose-50/50' : ''}">
           <td class="p-3 text-zinc-500">${idx+1}</td>
-          <td class="p-3 font-bold text-zinc-900">${i.name} ${isLow ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] mr-1">ناقص</span>' : ''}</td>
+          <td class="p-3 font-bold text-zinc-900">${i.name} ${isLow ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] mr-1">${isNeg ? 'رصيد بالسالب' : 'ناقص'}</span>` : ''}</td>
           <td class="p-3 text-zinc-600">${i.unit || ''}</td>
-          <td class="p-3 font-bold">${fmt(i.qty)}</td>
+          <td class="p-3 font-bold ${isNeg ? 'text-rose-600' : ''}" dir="ltr" style="text-align:right">${fmt(i.qty)}</td>
           <td class="p-3 text-xs text-amber-800 font-bold">${minQ ? fmtQty(minQ) : '-'}</td>
           <td class="p-3">${fmt(i.price)} ج.م</td>
           <td class="p-3 font-bold text-amber-700">${fmt(Number(i.qty) * Number(i.price))} ج.م</td>
@@ -2137,7 +2138,7 @@
       if (!requirePassword('حذف أمر تشغيل')) return;
       const po = (db.production || []).find(x => x.id === id); if (!po) return;
       (po.materials || []).forEach(it => { const m = db.materials.find(x => x.id === it.matId); if (m) m.qty = Number(m.qty) + it.qty; });
-      (po.products || []).forEach(it => { const p = db.inventory.find(x => x.id === it.prodId); if (p) p.qty = Math.max(0, Number(p.qty) - it.qty); });
+      (po.products || []).forEach(it => { const p = db.inventory.find(x => x.id === it.prodId); if (p) p.qty = round2((Number(p.qty) || 0) - it.qty); });
       db.production = db.production.filter(x => x.id !== id);
       logAudit('delete', 'التشغيل', `حذف أمر تشغيل #${po.number}`);
       saveDB();
@@ -2607,7 +2608,7 @@
         const oldRem = Number(inv.remaining) || 0;
 
         (inv.items || []).forEach(it => { const p = db.inventory.find(x => x.id === it.prodId); if (p) p.qty = Number(p.qty) + (Number(it.qty) || 0); });
-        tempInvoiceItems.forEach(it => { const p = db.inventory.find(x => x.id === it.prodId); if (p) p.qty = Math.max(0, Number(p.qty) - (Number(it.qty) || 0)); });
+        tempInvoiceItems.forEach(it => { const p = db.inventory.find(x => x.id === it.prodId); if (p) p.qty = round2((Number(p.qty) || 0) - (Number(it.qty) || 0)); });
 
         const date = document.getElementById('inv-date').value;
         const wallet = document.getElementById('inv-wallet').value;
@@ -2665,7 +2666,7 @@
         }
       } else { paid = total; }
 
-      tempInvoiceItems.forEach(it => { const p = db.inventory.find(x => x.id === it.prodId); if (p) p.qty = Math.max(0, Number(p.qty) - it.qty); });
+      tempInvoiceItems.forEach(it => { const p = db.inventory.find(x => x.id === it.prodId); if (p) p.qty = round2((Number(p.qty) || 0) - it.qty); });
       let treasuryId = null;
       if (paid > 0) { treasuryId = uid(); db.treasury.push({ id: treasuryId, date, wallet, type: 'in', amount: paid, note: `فاتورة مبيعات #${invNum} - ${custName}` }); }
       const newInvoice = { id: invId, number: invNum, date, customerId: custId, customerName: custName, customerBalanceBefore, customerBalanceAfter, items: [...tempInvoiceItems], total, paid, remaining: Math.max(0, total - paid), wallet, treasuryId, revisions: [] };
@@ -2921,7 +2922,7 @@
     function deleteReturn(id) {
       if (!requirePassword('حذف مرتجع مبيعات')) return;
       const r = (db.returns || []).find(x => x.id === id); if (!r) return;
-      if (r.addToStock !== false) { const p = db.inventory.find(x => x.id === r.prodId); if (p) p.qty = Math.max(0, Number(p.qty) - r.qty); }
+      if (r.addToStock !== false) { const p = db.inventory.find(x => x.id === r.prodId); if (p) p.qty = round2((Number(p.qty) || 0) - r.qty); }
       const c = db.customers.find(x => x.id === r.customerId); if (c) c.balance = (Number(c.balance) || 0) + r.total;
       db.returns = db.returns.filter(x => x.id !== id);
       logAudit('delete', 'المرتجعات', `حذف مرتجع مبيعات #${r.number}`);
