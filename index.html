@@ -236,6 +236,7 @@
               <button onclick="setTreasuryFilter('etisalat')" id="tfilter-etisalat" class="tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700 hover:bg-zinc-200">محفظة اتصالات كاش</button>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button onclick="openTransferModal()" class="px-4 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 border border-amber-500/50 text-sm font-bold rounded-xl flex items-center gap-2 transition shadow"><i class="fa-solid fa-right-left"></i> تحويل بين المحافظ</button>
               <button onclick="openTreasuryStatementModal()" class="px-4 py-2 bg-zinc-950 hover:bg-zinc-800 text-amber-400 border border-amber-500/40 text-sm font-bold rounded-xl flex items-center gap-2 transition shadow"><i class="fa-solid fa-file-invoice"></i> كشف حساب الخزينة والمحافظ</button>
               <button onclick="openTreasuryModal()" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow"><i class="fa-solid fa-plus"></i> تسجيل حركة جديدة</button>
             </div>
@@ -484,8 +485,8 @@
     }
     ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => window.addEventListener(evt, resetIdleTimer, { passive: true }));
 
-    const emptyDB = () => ({ customers: [], manufacturing: [], suppliers: [], partners: [], workers: [], workerTx: [], inventory: [], materials: [], production: [], treasury: [], invoices: [], purchases: [], partyTx: [], users: [], auditFrom: '' });
-    const hasAnyData = (d) => d && ((d.customers?.length||0)+(d.manufacturing?.length||0)+(d.suppliers?.length||0)+(d.partners?.length||0)+(d.workers?.length||0)+(d.workerTx?.length||0)+(d.inventory?.length||0)+(d.materials?.length||0)+(d.production?.length||0)+(d.treasury?.length||0)+(d.invoices?.length||0)+(d.purchases?.length||0)+(d.partyTx?.length||0)+(d.users?.length||0) > 0);
+    const emptyDB = () => ({ customers: [], manufacturing: [], suppliers: [], partners: [], workers: [], workerTx: [], inventory: [], materials: [], production: [], treasury: [], walletTransfers: [], invoices: [], purchases: [], partyTx: [], users: [], auditFrom: '' });
+    const hasAnyData = (d) => d && ((d.customers?.length||0)+(d.manufacturing?.length||0)+(d.suppliers?.length||0)+(d.partners?.length||0)+(d.workers?.length||0)+(d.workerTx?.length||0)+(d.inventory?.length||0)+(d.materials?.length||0)+(d.production?.length||0)+(d.treasury?.length||0)+(d.walletTransfers?.length||0)+(d.invoices?.length||0)+(d.purchases?.length||0)+(d.partyTx?.length||0)+(d.users?.length||0) > 0);
 
     let db = (() => {
       try { const saved = localStorage.getItem(STORAGE_KEY); if (saved) return { ...emptyDB(), ...JSON.parse(saved) }; } catch (e) {}
@@ -1513,7 +1514,7 @@
       saveDB();
     }
 
-    // ==================== TREASURY ====================
+    // ==================== TREASURY & WALLET TRANSFERS ====================
     function setTreasuryFilter(f) {
       currentTreasuryFilter = f;
       document.querySelectorAll('.tfilter-btn').forEach(b => b.className = b.id === `tfilter-${f}` ? 'tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold btn-gold' : 'tfilter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700 hover:bg-zinc-200');
@@ -1536,8 +1537,151 @@
             <td class="p-3 font-bold ${x.type === 'in' ? 'text-emerald-600' : 'text-rose-600'}">${x.type === 'in' ? 'وارد (+)' : 'منصرف (-)'}</td>
             <td class="p-3 font-extrabold">${fmt(x.amount)} ج.م</td>
             <td class="p-3 text-zinc-600">${x.note || '-'}</td>
-            <td class="p-3 text-center">${canEditOrDelete() ? `<button onclick="deleteTreasury('${x.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs"><i class="fa-solid fa-trash"></i></button>` : '-'}</td>
+            <td class="p-3 text-center whitespace-nowrap">${canEditOrDelete()
+              ? (x.transferId
+                  ? `<button onclick="cancelWalletTransfer('${x.transferId}')" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 hover:bg-amber-200 text-xs font-bold"><i class="fa-solid fa-rotate-left ml-1"></i> إلغاء التحويل</button>`
+                  : `<button onclick="deleteTreasury('${x.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs"><i class="fa-solid fa-trash"></i></button>`)
+              : '-'}</td>
           </tr>`).join('');
+    }
+
+    function toggleTransferFeeWallet() {
+      const mode = document.getElementById('tr-fee-mode')?.value;
+      const wrap = document.getElementById('tr-fee-wallet-wrap');
+      if (wrap) wrap.classList.toggle('hidden', mode !== 'separate');
+      updateTransferPreview();
+    }
+
+    function updateTransferPreview() {
+      const preview = document.getElementById('tr-preview');
+      if (!preview) return;
+      const fromW = document.getElementById('tr-from')?.value || 'cash';
+      const toW = document.getElementById('tr-to')?.value || 'vodafone';
+      const amt = Number(document.getElementById('tr-amount')?.value) || 0;
+      const fee = Number(document.getElementById('tr-fee-amount')?.value) || 0;
+      const mode = document.getElementById('tr-fee-mode')?.value || 'source';
+      const feeW = document.getElementById('tr-fee-wallet')?.value || fromW;
+
+      let fromOut = amt, toIn = amt, feeLine = '';
+      if (mode === 'source') {
+        fromOut = amt + fee;
+        toIn = amt;
+        feeLine = fee > 0 ? `خصم المصاريف (${fmt(fee)}) من ${walletShort(fromW)}` : 'بدون مصاريف';
+      } else if (mode === 'destination') {
+        fromOut = amt;
+        toIn = Math.max(0, amt - fee);
+        feeLine = fee > 0 ? `خصم المصاريف (${fmt(fee)}) من ${walletShort(toW)}` : 'بدون مصاريف';
+      } else {
+        fromOut = amt;
+        toIn = amt;
+        feeLine = fee > 0 ? `مصروف مستقل (${fmt(fee)}) من ${walletShort(feeW)}` : 'بدون مصاريف';
+      }
+
+      preview.innerHTML = `
+        <div class="flex flex-wrap justify-between gap-2">
+          <span>يخرج من <b>${walletShort(fromW)}</b>: <b class="text-rose-400">${fmt(fromOut)} ج.م</b></span>
+          <span>يدخل إلى <b>${walletShort(toW)}</b>: <b class="text-emerald-400">${fmt(toIn)} ج.م</b></span>
+          <span class="text-amber-300">${feeLine}</span>
+        </div>`;
+    }
+
+    function openTransferModal() {
+      openModal('تحويل بين المحافظ والكاش', `
+        <form onsubmit="saveWalletTransfer(event)" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">التاريخ</label><input type="date" id="tr-date" name="date" required value="${todayISO()}" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">من (المصدر)</label><select id="tr-from" name="fromWallet" onchange="updateTransferPreview()" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="cash">نقدياً (كاش)</option><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option></select></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">إلى (الوجهة)</label><select id="tr-to" name="toWallet" onchange="updateTransferPreview()" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="vodafone">فودافون كاش</option><option value="cash">نقدياً (كاش)</option><option value="etisalat">اتصالات كاش</option></select></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">مبلغ التحويل (ج.م) *</label><input type="number" step="0.01" min="0.01" id="tr-amount" name="amount" required oninput="updateTransferPreview()" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">مصاريف التحويل (ج.م)</label><input type="number" step="0.01" min="0" id="tr-fee-amount" name="feeAmount" value="0" oninput="updateTransferPreview()" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">معالجة المصاريف</label><select id="tr-fee-mode" name="feeMode" onchange="toggleTransferFeeWallet()" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="source">خصم من المصدر</option><option value="destination">خصم من الوجهة</option><option value="separate">مصروف مستقل</option></select></div>
+          </div>
+          <div id="tr-fee-wallet-wrap" class="hidden">
+            <label class="block text-xs font-bold text-zinc-600 mb-1">محفظة خصم المصروف المستقل</label>
+            <select id="tr-fee-wallet" name="feeWallet" onchange="updateTransferPreview()" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="cash">نقدياً (كاش)</option><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option></select>
+          </div>
+          <div><label class="block text-xs font-bold text-zinc-600 mb-1">ملاحظات / بيان</label><input name="note" placeholder="مثال: تغذية محفظة أو سحب كاش" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+          <div id="tr-preview" class="bg-zinc-950 text-white px-4 py-3 rounded-xl border border-amber-500/40 text-xs"></div>
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm font-semibold">إلغاء</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">تنفيذ التحويل</button></div>
+        </form>`, 'max-w-2xl');
+      updateTransferPreview();
+    }
+
+    function saveWalletTransfer(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const date = fd.get('date');
+      const fromWallet = fd.get('fromWallet');
+      const toWallet = fd.get('toWallet');
+      const amount = Number(fd.get('amount')) || 0;
+      const feeAmount = Math.max(0, Number(fd.get('feeAmount')) || 0);
+      const feeMode = fd.get('feeMode') || 'source';
+      const feeWallet = fd.get('feeWallet') || fromWallet;
+      const note = (fd.get('note') || '').trim();
+
+      if (fromWallet === toWallet) { alert('يجب أن تكون المحفظة المصدر مختلفة عن الوجهة.'); return; }
+      if (amount <= 0) { alert('أدخل مبلغ تحويل صحيح.'); return; }
+      if (feeMode === 'destination' && feeAmount >= amount) { alert('مصاريف التحويل المخصومة من الوجهة يجب أن تكون أقل من مبلغ التحويل.'); return; }
+
+      const transferId = uid();
+      const txIds = [];
+      const baseNote = note ? ` (${note})` : '';
+
+      let outFrom = amount;
+      let inTo = amount;
+
+      if (feeMode === 'source') {
+        outFrom = amount + feeAmount;
+        inTo = amount;
+        const idOut = uid();
+        db.treasury.push({ id: idOut, transferId, date, wallet: fromWallet, type: 'out', amount: outFrom, note: `تحويل إلى ${walletShort(toWallet)}${feeAmount > 0 ? ` (شامل مصاريف ${fmt(feeAmount)})` : ''}${baseNote}` });
+        txIds.push(idOut);
+
+        const idIn = uid();
+        db.treasury.push({ id: idIn, transferId, date, wallet: toWallet, type: 'in', amount: inTo, note: `تحويل من ${walletShort(fromWallet)}${baseNote}` });
+        txIds.push(idIn);
+      } else if (feeMode === 'destination') {
+        outFrom = amount;
+        inTo = amount - feeAmount;
+        const idOut = uid();
+        db.treasury.push({ id: idOut, transferId, date, wallet: fromWallet, type: 'out', amount: outFrom, note: `تحويل إلى ${walletShort(toWallet)}${baseNote}` });
+        txIds.push(idOut);
+
+        const idIn = uid();
+        db.treasury.push({ id: idIn, transferId, date, wallet: toWallet, type: 'in', amount: inTo, note: `تحويل من ${walletShort(fromWallet)}${feeAmount > 0 ? ` (بعد خصم مصاريف ${fmt(feeAmount)})` : ''}${baseNote}` });
+        txIds.push(idIn);
+      } else {
+        const idOut = uid();
+        db.treasury.push({ id: idOut, transferId, date, wallet: fromWallet, type: 'out', amount: outFrom, note: `تحويل إلى ${walletShort(toWallet)}${baseNote}` });
+        txIds.push(idOut);
+
+        const idIn = uid();
+        db.treasury.push({ id: idIn, transferId, date, wallet: toWallet, type: 'in', amount: inTo, note: `تحويل من ${walletShort(fromWallet)}${baseNote}` });
+        txIds.push(idIn);
+
+        if (feeAmount > 0) {
+          const idFee = uid();
+          db.treasury.push({ id: idFee, transferId, date, wallet: feeWallet, type: 'out', amount: feeAmount, note: `مصاريف تحويل (${walletShort(fromWallet)} → ${walletShort(toWallet)})${baseNote}` });
+          txIds.push(idFee);
+        }
+      }
+
+      if (!db.walletTransfers) db.walletTransfers = [];
+      db.walletTransfers.push({ id: transferId, date, fromWallet, toWallet, amount, feeAmount, feeMode, feeWallet: feeMode === 'separate' ? feeWallet : (feeMode === 'source' ? fromWallet : toWallet), note, txIds });
+      saveDB();
+      closeModal();
+    }
+
+    function cancelWalletTransfer(transferId) {
+      if (!requirePassword('إلغاء تحويل بين المحافظ')) return;
+      if (!confirm('تأكيد إلغاء هذا التحويل وعكس جميع قيوده ومصاريفه من الخزينة؟')) return;
+      const tr = (db.walletTransfers || []).find(x => x.id === transferId);
+      const idsToRemove = new Set(tr?.txIds || []);
+      db.treasury = (db.treasury || []).filter(t => t.transferId !== transferId && !idsToRemove.has(t.id));
+      db.walletTransfers = (db.walletTransfers || []).filter(x => x.id !== transferId);
+      saveDB();
     }
 
     function openTreasuryModal() {
