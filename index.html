@@ -798,7 +798,15 @@
       const thead = sectionEl.querySelector('thead') ? sectionEl.querySelector('thead').cloneNode(true) : null;
       const chunks = [];
 
-      for (let i = 0; i < rows.length; i += maxRowsPerChunk) {
+      // تقسيم الصفوف: لو آخر جزء فيه صفوف قليلة (أقل من 4) يتدمج مع اللي قبله بدل ما يطلع جدول لوحده
+      const ranges = [];
+      for (let i = 0; i < rows.length; i += maxRowsPerChunk) ranges.push([i, Math.min(i + maxRowsPerChunk, rows.length)]);
+      if (ranges.length > 1 && (ranges[ranges.length - 1][1] - ranges[ranges.length - 1][0]) < 4) {
+        const last = ranges.pop();
+        ranges[ranges.length - 1][1] = last[1];
+      }
+
+      ranges.forEach(([i, end]) => {
         const part = document.createElement('div');
         part.className = sectionEl.className;
         if (i === 0 && headerBar) {
@@ -816,12 +824,12 @@
         tbl.className = 'w-full text-right';
         if (thead) tbl.appendChild(thead.cloneNode(true));
         const tbody = document.createElement('tbody');
-        rows.slice(i, i + maxRowsPerChunk).forEach(r => tbody.appendChild(r.cloneNode(true)));
+        rows.slice(i, end).forEach(r => tbody.appendChild(r.cloneNode(true)));
         tbl.appendChild(tbody);
         wrap.appendChild(tbl);
         part.appendChild(wrap);
         chunks.push(part);
-      }
+      });
       return chunks;
     }
 
