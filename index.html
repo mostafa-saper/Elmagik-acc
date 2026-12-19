@@ -577,7 +577,7 @@
       return wm;
     }
 
-    async function buildPaginatedPdfBlob(rootEl, titleLabel, subtitleLabel, maxRowsPerChunk = 16) {
+    async function buildPaginatedPdfBlob(rootEl, titleLabel, subtitleLabel) {
       const rawBlocks = Array.from(rootEl.querySelectorAll('[data-pdf-block]'));
       const blocks = rawBlocks.map(b => b.cloneNode(true));
       const staging = document.createElement('div');
@@ -627,7 +627,6 @@
       } finally { staging.remove(); }
     }
 
-    // ==================== BACKUP REMINDER ====================
     function checkBackupReminder() {
       if (!isAdmin()) return;
       const last = Number(localStorage.getItem(BACKUP_REMINDER_KEY) || 0);
@@ -639,7 +638,6 @@
       document.getElementById('backup-reminder-banner').classList.add('hidden');
     }
 
-    // ==================== PARTY LEDGER & STATEMENTS ====================
     const partyMeta = {
       customers: { singular: 'عميل', isDebitSide: true, debtLabel: 'مديونية', payLabel: 'تحصيل' },
       manufacturing: { singular: 'عميل مصنعية', isDebitSide: true, debtLabel: 'دخول', payLabel: 'خروج' },
@@ -881,7 +879,6 @@
       } finally { btnEl.disabled = false; btnEl.innerHTML = orig; }
     }
 
-    // ==================== STOCK & MATERIALS (WAC + REORDER) ====================
     function renderStock(type) {
       const q = (document.getElementById(`search-${type}`)?.value || '').trim().toLowerCase();
       const list = (db[type] || []).filter(i => i.name.toLowerCase().includes(q));
@@ -935,7 +932,6 @@
       saveDB();
     }
 
-    // ==================== PRODUCTION ====================
     let tempProdMats = [], tempProdOutputs = [];
     function renderProduction() {
       const tbody = document.getElementById('production-tbody'); if (!tbody) return;
@@ -1021,7 +1017,6 @@
       saveDB();
     }
 
-    // ==================== TREASURY (TRANSFER + RECONCILE) ====================
     function getTreasuryTotals() {
       const sum = (w, t) => (db.treasury || []).filter(x => x.wallet === w && x.type === t).reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const cashIn = sum('cash', 'in'), cashOut = sum('cash', 'out');
@@ -1070,7 +1065,6 @@
       openModal('كشف الخزينة', `<table class="w-full text-xs border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">التاريخ</th><th class="p-2 border">المحفظة</th><th class="p-2 border">النوع</th><th class="p-2 border">المبلغ</th><th class="p-2 border">البيان</th></tr></thead><tbody>${db.treasury.slice().reverse().map(x => `<tr><td class="p-2 border">${x.date}</td><td class="p-2 border">${walletShort(x.wallet)}</td><td class="p-2 border">${x.type==='in'?'وارد':'منصرف'}</td><td class="p-2 border font-bold">${fmt(x.amount)}</td><td class="p-2 border">${x.note||'-'}</td></tr>`).join('')}</tbody></table>`, 'max-w-3xl');
     }
 
-    // ==================== SALES INVOICES (DISCOUNT + EDIT + SHARE) ====================
     let tempInvoiceItems = [];
     function renderInvoices() {
       const tbody = document.getElementById('invoices-tbody');
@@ -1165,7 +1159,7 @@
           custName = c.name; beforeBal = Number(c.balance) || 0;
           if (rem > 0) c.balance = beforeBal + rem;
           afterBal = Number(c.balance) || 0;
-          tempInvoiceItems.forEach((it, idx) => db.partyTx.push({ id: uid(), partyType: 'customers', partyId: c.id, date, kind: 'invoice_item', amount: it.total, qty: it.qty, unitPrice: it.price, itemName: it.name, invoiceNumber: invNum, wallet, note: `فاتورة #${invNum} — ${it.name}`, invoiceId: invId }));
+          tempInvoiceItems.forEach((it) => db.partyTx.push({ id: uid(), partyType: 'customers', partyId: c.id, date, kind: 'invoice_item', amount: it.total, qty: it.qty, unitPrice: it.price, itemName: it.name, invoiceNumber: invNum, wallet, note: `فاتورة #${invNum} — ${it.name}`, invoiceId: invId }));
         }
       } else paid = total;
 
@@ -1223,7 +1217,6 @@
       } finally { btnEl.disabled = false; btnEl.innerHTML = orig; }
     }
 
-    // ==================== PURCHASES (WAC + DISCOUNT + EDIT + SHARE) ====================
     let tempPurchaseItems = [];
     function renderPurchases() {
       const tbody = document.getElementById('purchases-tbody');
@@ -1306,7 +1299,6 @@
       } finally { btnEl.disabled = false; btnEl.innerHTML = orig; }
     }
 
-    // ==================== RETURNS ====================
     function renderReturns() {
       const tbody = document.getElementById('returns-tbody'); if (!tbody) return;
       const list = db.returns || [];
@@ -1340,7 +1332,6 @@
     }
     function deleteReturn(id) { if (!requirePassword('حذف مرتجع')) return; db.returns = db.returns.filter(r=>r.id!==id); db.partyTx = db.partyTx.filter(t=>t.returnId!==id); saveDB(); }
 
-    // ==================== DASHBOARD, AUDIT, REPORTS, USERS, LOG ====================
     function renderDashboard() {
       const cust = db.customers.reduce((s,c)=>s+(Number(c.balance)||0),0);
       const mfg = db.manufacturing.reduce((s,c)=>s+(Number(c.balance)||0),0);
@@ -1387,6 +1378,8 @@
       const endNet = cust + mfg + part + invVal + matVal + totalT - supp;
       const sales = db.invoices.filter(i=>inRange(i.date));
       const salesSum = sales.reduce((s,i)=>s+(Number(i.total)||0),0);
+      const purchases = db.purchases.filter(p=>inRange(p.date));
+      const purSum = purchases.reduce((s,p)=>s+(Number(p.total)||0),0);
 
       container.innerHTML = `
         <div id="audit-report-root" class="bg-white rounded-2xl p-6 border-2 border-amber-500/40 space-y-5">
@@ -1396,7 +1389,14 @@
             <div class="bg-zinc-50 p-4 rounded-xl border"><div>نهاية المركز المالي</div><div class="text-xl font-extrabold">${fmt(endNet)} ج.م</div></div>
             <div class="black-gold-card text-white p-4 rounded-xl"><div class="text-amber-300">الفرق</div><div class="text-xl font-extrabold text-emerald-400">${fmt(endNet - AUDIT_OPENING_NET_POSITION)} ج.م</div></div>
           </div>
+          <div data-pdf-block class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+            <div class="p-3 rounded-xl border bg-zinc-50">العملاء: <b>${fmt(cust)}</b></div>
+            <div class="p-3 rounded-xl border bg-zinc-50">المصنعية: <b>${fmt(mfg)}</b></div>
+            <div class="p-3 rounded-xl border bg-zinc-50">الشركاء: <b>${fmt(part)}</b></div>
+            <div class="p-3 rounded-xl border bg-zinc-50">الموردين: <b>${fmt(supp)}</b></div>
+          </div>
           <div data-pdf-block class="border rounded-xl overflow-hidden text-xs"><div class="bg-zinc-950 text-amber-400 p-2 font-bold">ملخص المبيعات (${sales.length}) — ${fmt(salesSum)} ج.م</div><table class="w-full"><tbody>${sales.map(i=>`<tr><td class="p-2 border">#${i.number}</td><td class="p-2 border">${i.date}</td><td class="p-2 border">${i.customerName}</td><td class="p-2 border font-bold">${fmt(i.total)} ج.م</td></tr>`).join('')||'<tr><td class="p-3 text-center text-zinc-400">لا توجد فواتير</td></tr>'}</tbody></table></div>
+          <div data-pdf-block class="border rounded-xl overflow-hidden text-xs"><div class="bg-zinc-950 text-amber-400 p-2 font-bold">ملخص المشتريات (${purchases.length}) — ${fmt(purSum)} ج.م</div><table class="w-full"><tbody>${purchases.map(p=>`<tr><td class="p-2 border">#${p.number}</td><td class="p-2 border">${p.date}</td><td class="p-2 border">${p.supplierName}</td><td class="p-2 border font-bold">${fmt(p.total)} ج.م</td></tr>`).join('')||'<tr><td class="p-3 text-center text-zinc-400">لا توجد مشتريات</td></tr>'}</tbody></table></div>
         </div>`;
     }
 
@@ -1415,14 +1415,26 @@
 
     function renderReport(rep) {
       currentReport = rep;
+      document.querySelectorAll('.rep-btn').forEach(b => {
+        b.className = b.dataset.rep === rep ? 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold btn-gold' : 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700';
+      });
       const el = document.getElementById('report-content');
-      const rows = {
-        customers: db.customers.map(c=>`<tr><td class="p-2 border">${c.name}</td><td class="p-2 border font-bold">${fmt(c.balance)}</td></tr>`).join(''),
-        suppliers: db.suppliers.map(s=>`<tr><td class="p-2 border">${s.name}</td><td class="p-2 border font-bold">${fmt(s.balance)}</td></tr>`).join(''),
-        sales: db.invoices.map(i=>`<tr><td class="p-2 border">#${i.number} ${i.customerName}</td><td class="p-2 border font-bold">${fmt(i.total)}</td></tr>`).join(''),
-        purchases: db.purchases.map(p=>`<tr><td class="p-2 border">#${p.number} ${p.supplierName}</td><td class="p-2 border font-bold">${fmt(p.total)}</td></tr>`).join('')
-      }[rep] || '';
-      el.innerHTML = `<table class="w-full text-xs border-collapse"><tbody>${rows||'<tr><td class="p-4 text-center text-zinc-400">لا توجد بيانات</td></tr>'}</tbody></table>`;
+      const map = {
+        customers: ['العملاء', db.customers.map(c=>`<tr><td class="p-2 border">${c.name}</td><td class="p-2 border">${c.phone||'-'}</td><td class="p-2 border font-bold">${fmt(c.balance)}</td></tr>`).join('')],
+        manufacturing: ['عملاء المصنعية', db.manufacturing.map(c=>`<tr><td class="p-2 border">${c.name}</td><td class="p-2 border">${c.phone||'-'}</td><td class="p-2 border font-bold">${fmt(c.balance)}</td></tr>`).join('')],
+        suppliers: ['الموردين', db.suppliers.map(s=>`<tr><td class="p-2 border">${s.name}</td><td class="p-2 border">${s.phone||'-'}</td><td class="p-2 border font-bold">${fmt(s.balance)}</td></tr>`).join('')],
+        partners: ['الشركاء', (db.partners||[]).map(p=>`<tr><td class="p-2 border">${p.name}</td><td class="p-2 border">${p.phone||'-'}</td><td class="p-2 border font-bold">${fmt(p.balance)}</td></tr>`).join('')],
+        workers: ['العمال', (db.workers||[]).map(w=>`<tr><td class="p-2 border">${w.name}</td><td class="p-2 border">${w.role||'-'}</td><td class="p-2 border font-bold">${fmt(w.weeklyWage)}</td></tr>`).join('')],
+        stock: ['المخزن والخامات', [...db.inventory.map(i=>`منتج: ${i.name}`), ...db.materials.map(m=>`خامة: ${m.name}`)].map((lbl, idx) => {
+          const item = idx < db.inventory.length ? db.inventory[idx] : db.materials[idx - db.inventory.length];
+          return `<tr><td class="p-2 border">${lbl}</td><td class="p-2 border">${fmt(item.qty)}</td><td class="p-2 border font-bold">${fmt(item.qty*item.price)}</td></tr>`;
+        }).join('')],
+        treasury: ['الخزينة', db.treasury.map(t=>`<tr><td class="p-2 border">${t.date} — ${walletShort(t.wallet)}</td><td class="p-2 border">${t.type==='in'?'وارد':'منصرف'}</td><td class="p-2 border font-bold">${fmt(t.amount)}</td></tr>`).join('')],
+        sales: ['المبيعات', db.invoices.map(i=>`<tr><td class="p-2 border">#${i.number} ${i.customerName}</td><td class="p-2 border">${i.date}</td><td class="p-2 border font-bold">${fmt(i.total)}</td></tr>`).join('')],
+        purchases: ['المشتريات', db.purchases.map(p=>`<tr><td class="p-2 border">#${p.number} ${p.supplierName}</td><td class="p-2 border">${p.date}</td><td class="p-2 border font-bold">${fmt(p.total)}</td></tr>`).join('')]
+      };
+      const [title, rows] = map[rep] || ['تقرير', ''];
+      el.innerHTML = `<h3 class="font-extrabold text-zinc-900 mb-3">تقرير ${title}</h3><table class="w-full text-xs border-collapse"><tbody>${rows||'<tr><td class="p-4 text-center text-zinc-400">لا توجد بيانات</td></tr>'}</tbody></table>`;
     }
 
     function renderActivityLog() {
@@ -1443,11 +1455,40 @@
     function deleteUser(id) { if (!requirePassword('حذف مستخدم')) return; db.users = db.users.filter(u=>u.id!==id); saveDB(); }
 
     function renderWorkers() {
+      const q = (document.getElementById('search-workers')?.value || '').trim().toLowerCase();
+      const list = (db.workers||[]).filter(w => w.name.toLowerCase().includes(q) || (w.role||'').toLowerCase().includes(q));
+      const totalWages = list.reduce((s,w)=>s+(Number(w.weeklyWage)||0),0);
+      const totalAdv = list.reduce((s,w)=>s+(Number(w.advance)||0),0);
+      const totalDed = list.reduce((s,w)=>s+(Number(w.deduction)||0),0);
+      const cards = document.getElementById('workers-summary-cards');
+      if (cards) cards.innerHTML = `<div class="bg-white p-4 rounded-2xl border gold-border"><div class="text-xs text-zinc-500">إجمالي القبض الأسبوعي</div><div class="font-extrabold text-lg">${fmt(totalWages)} ج.م</div></div><div class="bg-white p-4 rounded-2xl border gold-border"><div class="text-xs text-zinc-500">إجمالي السلف</div><div class="font-extrabold text-lg text-amber-700">${fmt(totalAdv)} ج.م</div></div><div class="bg-white p-4 rounded-2xl border gold-border"><div class="text-xs text-zinc-500">إجمالي الخصومات</div><div class="font-extrabold text-lg text-rose-600">${fmt(totalDed)} ج.م</div></div>`;
       const tbody = document.getElementById('workers-tbody'); if (!tbody) return;
-      tbody.innerHTML = (db.workers||[]).map((w,i)=>`<tr><td class="p-3">${i+1}</td><td class="p-3 font-bold">${w.name}</td><td class="p-3">${w.role||'-'}</td><td class="p-3 font-bold">${fmt(w.weeklyWage)}</td><td class="p-3">0.00</td><td class="p-3">0.00</td><td class="p-3 font-bold text-emerald-700">${fmt(w.weeklyWage)}</td><td class="p-3 text-center">${canEditOrDelete()?`<button onclick="deleteWorker('${w.id}')" class="text-rose-600"><i class="fa-solid fa-trash"></i></button>`:'-'}</td></tr>`).join('') || '<tr><td colspan="8" class="p-4 text-center text-zinc-400">لا يوجد عمال</td></tr>';
+      tbody.innerHTML = list.map((w,i)=>{
+        const net = Math.max(0, (Number(w.weeklyWage)||0) - (Number(w.advance)||0) - (Number(w.deduction)||0));
+        return `<tr><td class="p-3">${i+1}</td><td class="p-3 font-bold">${w.name}</td><td class="p-3">${w.role||'-'}</td><td class="p-3 font-bold">${fmt(w.weeklyWage)}</td><td class="p-3 text-amber-700">${fmt(w.advance||0)}</td><td class="p-3 text-rose-600">${fmt(w.deduction||0)}</td><td class="p-3 font-bold text-emerald-700">${fmt(net)}</td><td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse">${canEditOrDelete()?`<button onclick="openWorkerTxModal('${w.id}','advance')" class="px-2 py-1 rounded bg-amber-50 text-amber-800 text-xs font-bold">سلفة</button><button onclick="openWorkerTxModal('${w.id}','deduction')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 text-xs font-bold">خصم</button><button onclick="payWorkerWage('${w.id}',${net})" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 text-xs font-bold">صرف</button><button onclick="deleteWorker('${w.id}')" class="text-rose-600"><i class="fa-solid fa-trash"></i></button>`:'-'}</td></tr>`;
+      }).join('') || '<tr><td colspan="8" class="p-4 text-center text-zinc-400">لا يوجد عمال</td></tr>';
     }
     function openWorkerModal() { openModal('إضافة عامل', `<form onsubmit="saveWorker(event)" class="space-y-3"><input name="name" required placeholder="الاسم" class="w-full px-3 py-2 border rounded-xl text-sm" /><input name="role" placeholder="الوظيفة" class="w-full px-3 py-2 border rounded-xl text-sm" /><input type="number" step="0.01" name="weeklyWage" required placeholder="القبض الأسبوعي" class="w-full px-3 py-2 border rounded-xl text-sm" /><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm">إلغاء</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ</button></div></form>`); }
-    function saveWorker(e) { e.preventDefault(); const fd = new FormData(e.target); db.workers.push({ id: uid(), name: fd.get('name').trim(), role: fd.get('role').trim(), weeklyWage: Number(fd.get('weeklyWage'))||0 }); saveDB(); closeModal(); }
+    function saveWorker(e) { e.preventDefault(); const fd = new FormData(e.target); db.workers.push({ id: uid(), name: fd.get('name').trim(), role: fd.get('role').trim(), weeklyWage: Number(fd.get('weeklyWage'))||0, advance: 0, deduction: 0 }); saveDB(); closeModal(); }
+    function openWorkerTxModal(wid, kind) {
+      const w = db.workers.find(x=>x.id===wid); if (!w) return;
+      openModal(`${kind==='advance'?'سلفة':'خصم'} — ${w.name}`, `<form onsubmit="saveWorkerTx(event,'${wid}','${kind}')" class="space-y-3"><input type="number" step="0.01" min="0.01" name="amount" required placeholder="المبلغ" class="w-full px-3 py-2 border rounded-xl text-sm" /><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm">إلغاء</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ</button></div></form>`);
+    }
+    function saveWorkerTx(e, wid, kind) {
+      e.preventDefault(); const amt = Number(new FormData(e.target).get('amount'))||0;
+      const w = db.workers.find(x=>x.id===wid); if (!w) return;
+      if (kind==='advance') { w.advance = (Number(w.advance)||0)+amt; db.treasury.push({ id: uid(), date: todayISO(), wallet: 'cash', type: 'out', amount: amt, note: `سلفة عامل: ${w.name}` }); }
+      else w.deduction = (Number(w.deduction)||0)+amt;
+      saveDB(); closeModal();
+    }
+    function payWorkerWage(wid, net) {
+      if (!requirePassword('صرف قبض عامل')) return;
+      const w = db.workers.find(x=>x.id===wid); if (!w || net<=0) return;
+      db.treasury.push({ id: uid(), date: todayISO(), wallet: 'cash', type: 'out', amount: net, note: `قبض أسبوعي: ${w.name}` });
+      w.advance = 0; w.deduction = 0;
+      logActivity('صرف قبض', `${w.name} — ${fmt(net)} ج.م`);
+      saveDB();
+    }
     function deleteWorker(id) { if (!requirePassword('حذف عامل')) return; db.workers = db.workers.filter(w=>w.id!==id); saveDB(); }
 
     function exportBackup(silent = false) {
