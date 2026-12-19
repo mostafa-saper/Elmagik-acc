@@ -289,6 +289,91 @@
     CUSTOM[type]();
   };
 
+  // ---------- زر «الحركات» جنب كل صنف في المخزن والخامات ----------
+  function itemCardBody(stockType, it, from, to) {
+    const s = itemStats(stockType, it, from, to);
+    const period = (from || to) ? `من ${from || 'البداية'} إلى ${to || 'اليوم'}` : 'كل المدة';
+    let run = s.openP;
+    const rows = s.periodRows.map((m) => {
+      run = r2(run + m.inQ - m.outQ);
+      return `<tr>
+        <td class="p-2 border whitespace-nowrap">${m.date}</td>
+        <td class="p-2 border font-bold">${m.kind}</td>
+        <td class="p-2 border">${m.ref}</td>
+        <td class="p-2 border text-emerald-700 font-bold">${m.inQ ? fmtQty(m.inQ) : '-'}</td>
+        <td class="p-2 border text-rose-700 font-bold">${m.outQ ? fmtQty(m.outQ) : '-'}</td>
+        <td class="p-2 border font-extrabold bg-amber-50/60">${fmtQty(run)}</td>
+      </tr>`;
+    }).join('');
+    return `
+      <div class="text-xs space-y-3">
+        <div class="font-extrabold text-sm">كارت صنف: ${it.name} <span class="text-zinc-500 font-normal">| ${stockType === 'inventory' ? 'مخزن المنتجات' : 'الخامات'} | الفترة: ${period} | ${todayISO()}</span></div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+          <div class="bg-zinc-950 text-white rounded-xl p-2.5"><div class="text-zinc-400">رصيد أول الفترة</div><div class="text-sm font-extrabold text-sky-400">${fmtQty(s.openP)} ${it.unit || ''}</div></div>
+          <div class="bg-zinc-950 text-white rounded-xl p-2.5"><div class="text-zinc-400">إجمالي الوارد</div><div class="text-sm font-extrabold text-emerald-400">${fmtQty(s.inP)}</div></div>
+          <div class="bg-zinc-950 text-white rounded-xl p-2.5"><div class="text-zinc-400">إجمالي الصادر</div><div class="text-sm font-extrabold text-rose-400">${fmtQty(s.outP)}</div></div>
+          <div class="bg-zinc-950 text-white rounded-xl p-2.5"><div class="text-zinc-400">رصيد آخر الفترة</div><div class="text-sm font-extrabold text-amber-400">${fmtQty(s.closeP)}</div></div>
+          <div class="bg-zinc-950 text-white rounded-xl p-2.5"><div class="text-zinc-400">الرصيد الحالي</div><div class="text-sm font-extrabold">${fmtQty(it.qty)}</div></div>
+        </div>
+        <div class="overflow-x-auto"><table class="w-full border-collapse">
+          <thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border text-right">التاريخ</th><th class="p-2 border text-right">النوع</th><th class="p-2 border text-right">البيان</th><th class="p-2 border text-right">وارد</th><th class="p-2 border text-right">صادر</th><th class="p-2 border text-right">الرصيد</th></tr></thead>
+          <tbody>
+            <tr class="bg-sky-50"><td class="p-2 border" colspan="5">رصيد أول الفترة</td><td class="p-2 border font-extrabold">${fmtQty(s.openP)}</td></tr>
+            ${rows || '<tr><td colspan="6" class="p-4 text-center text-zinc-400">لا توجد حركات في هذه الفترة</td></tr>'}
+          </tbody>
+        </table></div>
+      </div>`;
+  }
+
+  window._ic = { stockType: 'inventory', id: '' };
+  window.icRefresh = function () {
+    const c = window._ic;
+    const it = (db[c.stockType] || []).find((x) => x.id === c.id);
+    const body = document.getElementById('ic-body');
+    if (!it || !body) return;
+    const from = document.getElementById('ic-from')?.value || '';
+    const to = document.getElementById('ic-to')?.value || '';
+    body.innerHTML = itemCardBody(c.stockType, it, from, to);
+  };
+  window.icReset = function () {
+    document.getElementById('ic-from').value = '';
+    document.getElementById('ic-to').value = '';
+    window.icRefresh();
+  };
+  window.openItemCardModal = function (stockType, id) {
+    const it = (db[stockType] || []).find((x) => x.id === id);
+    if (!it) return;
+    window._ic = { stockType, id };
+    openModal(`حركات الصنف: ${it.name}`, `
+      <div class="no-print flex flex-wrap items-end gap-2 mb-3 bg-zinc-50 p-2.5 rounded-xl border text-xs">
+        <div><label class="block font-bold text-zinc-600 mb-1">من</label><input type="date" id="ic-from" onchange="icRefresh()" class="px-2 py-1.5 border rounded-lg" /></div>
+        <div><label class="block font-bold text-zinc-600 mb-1">إلى</label><input type="date" id="ic-to" onchange="icRefresh()" class="px-2 py-1.5 border rounded-lg" /></div>
+        <button type="button" onclick="icReset()" class="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-bold">كل المدة</button>
+        <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-zinc-950 text-amber-400 font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة</button>
+      </div>
+      <div id="ic-body"></div>`, 'max-w-4xl');
+    window.icRefresh();
+  };
+
+  const origRenderStock = window.renderStock;
+  window.renderStock = function (type) {
+    origRenderStock(type);
+    const tbody = document.getElementById(type + '-tbody');
+    if (!tbody) return;
+    const q = (document.getElementById('search-' + type)?.value || '').trim().toLowerCase();
+    const list = (db[type] || []).filter((i) => i.name.toLowerCase().includes(q));
+    Array.from(tbody.querySelectorAll('tr')).forEach((tr, idx) => {
+      const it = list[idx];
+      if (!it || tr.children.length < 8) return;
+      const last = tr.children[tr.children.length - 1];
+      const btn = `<button onclick="openItemCardModal('${type}','${it.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-400 hover:bg-zinc-800 text-xs font-bold whitespace-nowrap"><i class="fa-solid fa-clock-rotate-left ml-1"></i> الحركات</button>`;
+      last.innerHTML = btn + (last.textContent.trim() === '-' ? '' : ' ' + last.innerHTML);
+      last.classList.add('whitespace-nowrap');
+    });
+  };
+  window.renderStock('inventory');
+  window.renderStock('materials');
+
   // الأزرار الجديدة
   const firstBtn = document.querySelector('#sec-reports .rep-btn');
   if (firstBtn && !document.querySelector('[data-rep="daily"]')) {
