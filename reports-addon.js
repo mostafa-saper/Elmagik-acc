@@ -25,31 +25,31 @@
     const mv = [];
     if (stockType === 'inventory') {
       (db.invoices || []).forEach((inv) => (inv.items || []).forEach((it) => {
-        if (it.prodId === itemId) mv.push({ date: inv.date, kind: 'بيع', ref: `فاتورة #${inv.number} - ${inv.customerName}`, inQ: 0, outQ: N(it.qty) });
+        if (it.prodId === itemId) mv.push({ date: inv.date, kind: 'بيع', ref: `فاتورة #${inv.number} - ${inv.customerName}`, inQ: 0, outQ: N(it.qty), doc: 'invoice', docId: inv.id, docNo: inv.number });
       }));
       (db.production || []).forEach((po) => (po.products || []).forEach((p) => {
-        if (p.prodId === itemId) mv.push({ date: po.date, kind: 'إنتاج', ref: `أمر تشغيل #${po.number}`, inQ: N(p.qty), outQ: 0 });
+        if (p.prodId === itemId) mv.push({ date: po.date, kind: 'إنتاج', ref: `أمر تشغيل #${po.number}`, inQ: N(p.qty), outQ: 0, doc: 'production', docId: po.id, docNo: po.number });
       }));
       (db.returns || []).forEach((r) => {
-        if (r.prodId === itemId && r.addToStock !== false) mv.push({ date: r.date, kind: 'مرتجع مبيعات', ref: `مرتجع #${r.number} - ${r.customerName}`, inQ: N(r.qty), outQ: 0 });
+        if (r.prodId === itemId && r.addToStock !== false) mv.push({ date: r.date, kind: 'مرتجع مبيعات', ref: `مرتجع #${r.number} - ${r.customerName}`, inQ: N(r.qty), outQ: 0, doc: 'return', docId: r.id, docNo: r.number });
       });
     } else {
       (db.purchases || []).forEach((pur) => (pur.items || []).forEach((it) => {
-        if (it.matId === itemId) mv.push({ date: pur.date, kind: 'شراء', ref: `فاتورة مشتريات #${pur.number} - ${pur.supplierName}`, inQ: N(it.qty), outQ: 0 });
+        if (it.matId === itemId) mv.push({ date: pur.date, kind: 'شراء', ref: `فاتورة مشتريات #${pur.number} - ${pur.supplierName}`, inQ: N(it.qty), outQ: 0, doc: 'purchase', docId: pur.id, docNo: pur.number });
       }));
       (db.production || []).forEach((po) => {
         (po.materials || []).forEach((m) => {
-          if (m.matId === itemId) mv.push({ date: po.date, kind: 'سحب للتشغيل', ref: `أمر تشغيل #${po.number}`, inQ: 0, outQ: N(m.qty) });
+          if (m.matId === itemId) mv.push({ date: po.date, kind: 'سحب للتشغيل', ref: `أمر تشغيل #${po.number}`, inQ: 0, outQ: N(m.qty), doc: 'production', docId: po.id, docNo: po.number });
         });
-        if (po.scrapMatId === itemId && N(po.scrapQty) > 0) mv.push({ date: po.date, kind: 'كسر / راجع', ref: `أمر تشغيل #${po.number}`, inQ: N(po.scrapQty), outQ: 0 });
+        if (po.scrapMatId === itemId && N(po.scrapQty) > 0) mv.push({ date: po.date, kind: 'كسر / راجع', ref: `أمر تشغيل #${po.number}`, inQ: N(po.scrapQty), outQ: 0, doc: 'production', docId: po.id, docNo: po.number });
       });
       (db.purchaseReturns || []).forEach((r) => {
-        if (r.matId === itemId) mv.push({ date: r.date, kind: 'مرتجع مشتريات', ref: `مرتجع #${r.number} - ${r.supplierName}`, inQ: 0, outQ: N(r.qty) });
+        if (r.matId === itemId) mv.push({ date: r.date, kind: 'مرتجع مشتريات', ref: `مرتجع #${r.number} - ${r.supplierName}`, inQ: 0, outQ: N(r.qty), doc: 'preturn', docId: r.id, docNo: r.number });
       });
     }
     (db.stockAdjustments || []).forEach((a) => {
       if (a.stockType === stockType && a.itemId === itemId && N(a.diff) !== 0) {
-        mv.push({ date: a.date, kind: 'تسوية جرد', ref: a.note || 'تسوية جرد فعلي', inQ: a.diff > 0 ? N(a.diff) : 0, outQ: a.diff < 0 ? Math.abs(N(a.diff)) : 0 });
+        mv.push({ date: a.date, kind: 'تسوية جرد', ref: a.note || 'تسوية جرد فعلي', inQ: a.diff > 0 ? N(a.diff) : 0, outQ: a.diff < 0 ? Math.abs(N(a.diff)) : 0, doc: 'adj', docId: a.id, docNo: '' });
       }
     });
     return mv
@@ -294,6 +294,7 @@
     const s = itemStats(stockType, it, from, to);
     const period = (from || to) ? `من ${from || 'البداية'} إلى ${to || 'اليوم'}` : 'كل المدة';
     let run = s.openP;
+    const canDel = typeof canEditOrDelete === 'function' && canEditOrDelete();
     const rows = s.periodRows.map((m) => {
       run = r2(run + m.inQ - m.outQ);
       return `<tr>
@@ -303,6 +304,7 @@
         <td class="p-2 border text-emerald-700 font-bold">${m.inQ ? fmtQty(m.inQ) : '-'}</td>
         <td class="p-2 border text-rose-700 font-bold">${m.outQ ? fmtQty(m.outQ) : '-'}</td>
         <td class="p-2 border font-extrabold bg-amber-50/60">${fmtQty(run)}</td>
+        ${canDel ? `<td class="p-2 border text-center no-print"><button type="button" onclick="icDeleteMove('${m.doc}','${m.docId}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold"><i class="fa-solid fa-trash"></i> حذف</button></td>` : ''}
       </tr>`;
     }).join('');
     return `
@@ -316,14 +318,40 @@
           <div class="bg-zinc-950 text-white rounded-xl p-2.5"><div class="text-zinc-400">الرصيد الحالي</div><div class="text-sm font-extrabold">${fmtQty(it.qty)}</div></div>
         </div>
         <div class="overflow-x-auto"><table class="w-full border-collapse">
-          <thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border text-right">التاريخ</th><th class="p-2 border text-right">النوع</th><th class="p-2 border text-right">البيان</th><th class="p-2 border text-right">وارد</th><th class="p-2 border text-right">صادر</th><th class="p-2 border text-right">الرصيد</th></tr></thead>
+          <thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border text-right">التاريخ</th><th class="p-2 border text-right">النوع</th><th class="p-2 border text-right">البيان</th><th class="p-2 border text-right">وارد</th><th class="p-2 border text-right">صادر</th><th class="p-2 border text-right">الرصيد</th>${canDel ? '<th class="p-2 border no-print">إجراء</th>' : ''}</tr></thead>
           <tbody>
-            <tr class="bg-sky-50"><td class="p-2 border" colspan="5">رصيد أول الفترة</td><td class="p-2 border font-extrabold">${fmtQty(s.openP)}</td></tr>
-            ${rows || '<tr><td colspan="6" class="p-4 text-center text-zinc-400">لا توجد حركات في هذه الفترة</td></tr>'}
+            <tr class="bg-sky-50"><td class="p-2 border" colspan="5">رصيد أول الفترة</td><td class="p-2 border font-extrabold">${fmtQty(s.openP)}</td>${canDel ? '<td class="p-2 border no-print"></td>' : ''}</tr>
+            ${rows || '<tr><td colspan="${canDel ? 7 : 6}" class="p-4 text-center text-zinc-400">لا توجد حركات في هذه الفترة</td></tr>'}
           </tbody>
         </table></div>
       </div>`;
   }
+
+  // حذف حركة صنف = حذف المستند الأصلي (فاتورة / أمر تشغيل / مرتجع / تسوية) وعكس أثره
+  window.icDeleteMove = function (doc, docId) {
+    if (!isAdmin()) { alert('الحذف متاح للمدير العام فقط.'); return; }
+    const names = { invoice: 'فاتورة المبيعات', production: 'أمر التشغيل', return: 'مرتجع المبيعات', purchase: 'فاتورة المشتريات', preturn: 'مرتجع المشتريات', adj: 'تسوية الجرد' };
+    const c = window._ic;
+    const msg = doc === 'adj'
+      ? 'سيتم حذف تسوية الجرد هذه وعكس أثرها على كمية الصنف. متابعة؟'
+      : `حذف هذه الحركة يحذف ${names[doc]} بالكامل (بكل أصنافه) ويعكس أثره على المخزن والحسابات والخزينة. متابعة؟`;
+    if (!confirm(msg)) return;
+    if (doc === 'adj') {
+      if (!requirePassword('حذف تسوية جرد')) return;
+      const a = (db.stockAdjustments || []).find((x) => x.id === docId);
+      if (!a) return;
+      const item = (db[a.stockType] || []).find((x) => x.id === a.itemId);
+      if (item) item.qty = Math.max(0, N(item.qty) - N(a.diff));
+      db.stockAdjustments = db.stockAdjustments.filter((x) => x.id !== docId);
+      logAudit('delete', 'الجرد الفعلي', `حذف تسوية ${a.itemName} (فارق ${fmtQty(a.diff)}) من كارت الصنف`);
+      saveDB();
+    } else if (doc === 'invoice') deleteInvoice(docId);
+    else if (doc === 'production') deleteProduction(docId);
+    else if (doc === 'return') deleteReturn(docId);
+    else if (doc === 'purchase') deletePurchase(docId);
+    else if (doc === 'preturn') deletePurchaseReturn(docId);
+    if (c && document.getElementById('ic-body')) window.icRefresh();
+  };
 
   window._ic = { stockType: 'inventory', id: '' };
   window.icRefresh = function () {
