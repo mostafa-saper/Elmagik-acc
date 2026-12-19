@@ -3141,6 +3141,34 @@
       };
     }
 
+    function auditWalletBlocks(d) {
+      const defs = [
+        { w: 'cash', t: 'نقدياً (كاش)', net: d.tAll.cashNet },
+        { w: 'vodafone', t: 'فودافون كاش', net: d.tAll.vfNet },
+        { w: 'etisalat', t: 'اتصالات كاش', net: d.tAll.etNet }
+      ];
+      const signed = (t) => (t.type === 'in' ? 1 : -1) * (Number(t.amount) || 0);
+      return defs.map(def => {
+        const all = (db.treasury || []).map((t, i) => ({ ...t, _i: i })).filter(t => t.wallet === def.w);
+        const before = d.from ? all.filter(t => (t.date || '') < d.from).reduce((s, t) => s + signed(t), 0) : 0;
+        const rowsData = all
+          .filter(t => (!d.from || t.date >= d.from) && (!d.to || t.date <= d.to))
+          .sort((x, y) => (x.date || '').localeCompare(y.date || '') || x._i - y._i);
+        const pIn = rowsData.filter(t => t.type === 'in').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const pOut = rowsData.filter(t => t.type === 'out').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        let run = before;
+        const rows = rowsData.map(t => {
+          run += signed(t);
+          return `<tr><td class="p-2 border whitespace-nowrap">${t.date}</td><td class="p-2 border font-bold ${t.type === 'in' ? 'text-emerald-700' : 'text-rose-700'}">${t.type === 'in' ? 'وارد (+)' : 'منصرف (-)'}</td><td class="p-2 border font-bold">${fmt(t.amount)}</td><td class="p-2 border">${t.note || '-'}</td><td class="p-2 border font-extrabold bg-amber-50/60">${fmt(run)}</td></tr>`;
+        }).join('') || `<tr><td colspan="5" class="p-3 text-center text-zinc-400">لا توجد حركات في هذه الفترة</td></tr>`;
+        return `
+        <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden text-xs">
+          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-extrabold flex flex-wrap justify-between gap-2"><span>${def.t} — رصيد أول الفترة: ${fmt(before)} | وارد: ${fmt(pIn)} | منصرف: ${fmt(pOut)}</span><span>الرصيد الحالي: ${fmt(def.net)} ج.م</span></div>
+          <div class="overflow-x-auto"><table class="w-full text-right"><thead><tr class="bg-zinc-100"><th class="p-2 border">التاريخ</th><th class="p-2 border">النوع</th><th class="p-2 border">المبلغ</th><th class="p-2 border">البيان</th><th class="p-2 border">الرصيد</th></tr></thead><tbody>${rows}</tbody></table></div>
+        </div>`;
+      }).join('');
+    }
+
     function renderAudit() {
       const d = computeAuditData();
       const periodLabel = (d.from || d.to) ? `من ${d.from || 'البداية'} إلى ${d.to || 'اليوم'}` : 'كل المدة';
@@ -3199,22 +3227,8 @@
           <div class="overflow-x-auto"><table class="w-full text-right"><thead><tr class="bg-zinc-100"><th class="p-2 border">فاتورة</th><th class="p-2 border">التاريخ</th><th class="p-2 border">الصنف</th><th class="p-2 border text-center">العدد المباع</th><th class="p-2 border">سعر البيع</th><th class="p-2 border">سعر المخزن</th><th class="p-2 border">إجمالي البيع</th><th class="p-2 border">إجمالي المخزن</th><th class="p-2 border">فرق السعر</th></tr></thead><tbody>${soldRowsHtml}</tbody></table></div>
         </div>
 
-        <!-- الخزينة: كل محفظة في جدول لوحدها -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-          ${[
-            { t: 'نقدياً (كاش)', i: d.tAll.cashIn, o: d.tAll.cashOut, n: d.tAll.cashNet },
-            { t: 'فودافون كاش', i: d.tAll.vfIn, o: d.tAll.vfOut, n: d.tAll.vfNet },
-            { t: 'اتصالات كاش', i: d.tAll.etIn, o: d.tAll.etOut, n: d.tAll.etNet }
-          ].map(w => `
-          <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden">
-            <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-extrabold flex justify-between"><span>${w.t}</span><span>${fmt(w.n)} ج.م</span></div>
-            <div class="overflow-x-auto"><table class="w-full text-right"><thead><tr class="bg-zinc-100"><th class="p-2 border">البند</th><th class="p-2 border">المبلغ</th></tr></thead><tbody>
-              <tr><td class="p-2 border font-bold">إجمالي الوارد</td><td class="p-2 border text-emerald-700 font-bold">${fmt(w.i)} ج.م</td></tr>
-              <tr><td class="p-2 border font-bold">إجمالي المنصرف</td><td class="p-2 border text-rose-700 font-bold">${fmt(w.o)} ج.م</td></tr>
-              <tr class="bg-amber-50"><td class="p-2 border font-extrabold">الرصيد الحالي</td><td class="p-2 border font-extrabold">${fmt(w.n)} ج.م</td></tr>
-            </tbody></table></div>
-          </div>`).join('')}
-        </div>
+        <!-- الخزينة: كل محفظة بحركاتها في جدول لوحدها -->
+        ${auditWalletBlocks(d)}
         <div data-pdf-block class="bg-zinc-950 text-amber-400 rounded-xl px-4 py-2.5 text-xs font-extrabold flex justify-between"><span>إجمالي الخزينة والمحافظ</span><span>${fmt(d.totalTreasury)} ج.م</span></div>
 
         <!-- العملاء والمصنعية والموردين والشركاء -->
