@@ -3146,10 +3146,9 @@
       const periodLabel = (d.from || d.to) ? `من ${d.from || 'البداية'} إلى ${d.to || 'اليوم'}` : 'كل المدة';
 
       const mfgRowsHtml = (db.manufacturing || []).map(c => {
-        const st = getManufacturingStats(c.id);
         const led = computePartyLedgerWithBalance('manufacturing', c.id);
-        return `<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border text-xs">${c.excelRef || '-'}</td><td class="p-2 border">${fmt(st.outAmt)}</td><td class="p-2 border">${fmt(st.inAmt)}</td><td class="p-2 border">${fmt(st.paidAmt)}</td><td class="p-2 border font-extrabold">${fmt(led.closingBalance)} ج.م</td></tr>`;
-      }).join('') || `<tr><td colspan="6" class="p-3 text-center text-zinc-400">لا يوجد عملاء مصنعية</td></tr>`;
+        return `<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border font-extrabold">${fmt(led.closingBalance)} ج.م</td></tr>`;
+      }).join('') || `<tr><td colspan="2" class="p-3 text-center text-zinc-400">لا يوجد عملاء مصنعية</td></tr>`;
 
       const soldRowsHtml = d.soldRows.map(r => `
         <tr>
@@ -3200,15 +3199,23 @@
           <div class="overflow-x-auto"><table class="w-full text-right"><thead><tr class="bg-zinc-100"><th class="p-2 border">فاتورة</th><th class="p-2 border">التاريخ</th><th class="p-2 border">الصنف</th><th class="p-2 border text-center">العدد المباع</th><th class="p-2 border">سعر البيع</th><th class="p-2 border">سعر المخزن</th><th class="p-2 border">إجمالي البيع</th><th class="p-2 border">إجمالي المخزن</th><th class="p-2 border">فرق السعر</th></tr></thead><tbody>${soldRowsHtml}</tbody></table></div>
         </div>
 
-        <!-- الخزينة -->
-        <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden text-xs">
-          <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-extrabold flex justify-between"><span>تفاصيل الخزينة والمحافظ</span><span>الإجمالي: ${fmt(d.totalTreasury)} ج.م</span></div>
-          <div class="overflow-x-auto"><table class="w-full text-right"><thead><tr class="bg-zinc-100"><th class="p-2 border">المحفظة</th><th class="p-2 border">وارد</th><th class="p-2 border">منصرف</th><th class="p-2 border">الصافي</th></tr></thead><tbody>
-            <tr><td class="p-2 border font-bold">نقدياً (كاش)</td><td class="p-2 border">${fmt(d.tAll.cashIn)}</td><td class="p-2 border">${fmt(d.tAll.cashOut)}</td><td class="p-2 border font-extrabold">${fmt(d.tAll.cashNet)} ج.م</td></tr>
-            <tr><td class="p-2 border font-bold">فودافون كاش</td><td class="p-2 border">${fmt(d.tAll.vfIn)}</td><td class="p-2 border">${fmt(d.tAll.vfOut)}</td><td class="p-2 border font-extrabold">${fmt(d.tAll.vfNet)} ج.م</td></tr>
-            <tr><td class="p-2 border font-bold">اتصالات كاش</td><td class="p-2 border">${fmt(d.tAll.etIn)}</td><td class="p-2 border">${fmt(d.tAll.etOut)}</td><td class="p-2 border font-extrabold">${fmt(d.tAll.etNet)} ج.م</td></tr>
-          </tbody></table></div>
+        <!-- الخزينة: كل محفظة في جدول لوحدها -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+          ${[
+            { t: 'نقدياً (كاش)', i: d.tAll.cashIn, o: d.tAll.cashOut, n: d.tAll.cashNet },
+            { t: 'فودافون كاش', i: d.tAll.vfIn, o: d.tAll.vfOut, n: d.tAll.vfNet },
+            { t: 'اتصالات كاش', i: d.tAll.etIn, o: d.tAll.etOut, n: d.tAll.etNet }
+          ].map(w => `
+          <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden">
+            <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-extrabold flex justify-between"><span>${w.t}</span><span>${fmt(w.n)} ج.م</span></div>
+            <div class="overflow-x-auto"><table class="w-full text-right"><thead><tr class="bg-zinc-100"><th class="p-2 border">البند</th><th class="p-2 border">المبلغ</th></tr></thead><tbody>
+              <tr><td class="p-2 border font-bold">إجمالي الوارد</td><td class="p-2 border text-emerald-700 font-bold">${fmt(w.i)} ج.م</td></tr>
+              <tr><td class="p-2 border font-bold">إجمالي المنصرف</td><td class="p-2 border text-rose-700 font-bold">${fmt(w.o)} ج.م</td></tr>
+              <tr class="bg-amber-50"><td class="p-2 border font-extrabold">الرصيد الحالي</td><td class="p-2 border font-extrabold">${fmt(w.n)} ج.م</td></tr>
+            </tbody></table></div>
+          </div>`).join('')}
         </div>
+        <div data-pdf-block class="bg-zinc-950 text-amber-400 rounded-xl px-4 py-2.5 text-xs font-extrabold flex justify-between"><span>إجمالي الخزينة والمحافظ</span><span>${fmt(d.totalTreasury)} ج.م</span></div>
 
         <!-- العملاء والمصنعية والموردين والشركاء -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
@@ -3225,12 +3232,12 @@
 
         <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden text-xs">
           <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-extrabold flex justify-between"><span>تفاصيل عملاء المصنعية</span><span>${fmt(d.mfgBal)} ج.م</span></div>
-          <div class="overflow-x-auto"><table class="w-full text-right"><thead><tr class="bg-zinc-100"><th class="p-2 border">العميل</th><th class="p-2 border">مرجع الإكسل</th><th class="p-2 border">خروج</th><th class="p-2 border">دخول</th><th class="p-2 border">دفعات</th><th class="p-2 border">صافي الرصيد</th></tr></thead><tbody>${mfgRowsHtml}</tbody></table></div>
+          <div class="overflow-x-auto"><table class="w-full text-right"><thead><tr class="bg-zinc-100"><th class="p-2 border">الاسم</th><th class="p-2 border">صافي الرصيد</th></tr></thead><tbody>${mfgRowsHtml}</tbody></table></div>
         </div>
 
         <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden text-xs">
           <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-extrabold flex justify-between"><span>تفاصيل الشركاء</span><span>${fmt(d.partBal)} ج.م</span></div>
-          <div class="overflow-x-auto"><table class="w-full text-right"><thead><tr class="bg-zinc-100"><th class="p-2 border">الشريك</th><th class="p-2 border">الهاتف</th><th class="p-2 border">الرصيد</th></tr></thead><tbody>${(db.partners || []).map(p => `<tr><td class="p-2 border font-bold">${p.name}</td><td class="p-2 border">${p.phone || '-'}</td><td class="p-2 border font-bold">${fmt(p.balance)} ج.م</td></tr>`).join('') || `<tr><td colspan="3" class="p-3 text-center text-zinc-400">لا يوجد شركاء</td></tr>`}</tbody></table></div>
+          <div class="overflow-x-auto"><table class="w-full text-right"><thead><tr class="bg-zinc-100"><th class="p-2 border">الاسم</th><th class="p-2 border">الرصيد</th></tr></thead><tbody>${(db.partners || []).map(p => `<tr><td class="p-2 border font-bold">${p.name}</td><td class="p-2 border font-bold">${fmt(p.balance)} ج.م</td></tr>`).join('') || `<tr><td colspan="2" class="p-3 text-center text-zinc-400">لا يوجد شركاء</td></tr>`}</tbody></table></div>
         </div>
 
         <!-- المخزن والخامات -->
