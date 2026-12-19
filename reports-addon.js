@@ -177,9 +177,18 @@
   };
 
   // ---------- يومية الخزينة والمحافظ ----------
+  // الفترة (من / إلى) مشتركة مع صفحة «الجرد وصافي الربح»
+  function auditPeriod() {
+    return {
+      from: document.getElementById('audit-from')?.value || db.auditFrom || '',
+      to: document.getElementById('audit-to')?.value || ''
+    };
+  }
   function renderDailyReport() {
     const el = document.getElementById('report-content');
     const f = RP.daily;
+    const per = auditPeriod();
+    f.from = per.from; f.to = per.to;
     const wallets = ['cash', 'vodafone', 'etisalat'];
     const all = (db.treasury || []).map((t, i) => ({ ...t, _i: i }));
     const sel = f.wallet === 'all' ? all : all.filter((t) => t.wallet === f.wallet);
@@ -216,7 +225,7 @@
         <div><label class="block text-xs font-bold text-zinc-600 mb-1">من</label><input type="date" id="rpd-from" value="${f.from}" onchange="rpApplyDaily()" class="px-3 py-2 border rounded-xl text-sm" /></div>
         <div><label class="block text-xs font-bold text-zinc-600 mb-1">إلى</label><input type="date" id="rpd-to" value="${f.to}" onchange="rpApplyDaily()" class="px-3 py-2 border rounded-xl text-sm" /></div>
         <label class="flex items-center gap-2 text-xs font-bold text-zinc-700 pb-2 cursor-pointer"><input type="checkbox" id="rpd-details" ${f.details ? 'checked' : ''} onchange="rpApplyDaily()" class="w-4 h-4 accent-amber-600" /> إظهار تفاصيل الحركات</label>
-        <button type="button" onclick="rpTodayDaily()" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold">اليوم فقط</button>
+        <span class="text-[11px] text-zinc-500 pb-2">الفترة مرتبطة بصفحة «الجرد وصافي الربح»</span>
       </div>`;
 
     const summaryRows = dayData.map((d) => `<tr>
@@ -261,16 +270,16 @@
 
   window.rpApplyDaily = function () {
     RP.daily.wallet = document.getElementById('rpd-wallet').value;
-    RP.daily.from = document.getElementById('rpd-from').value;
-    RP.daily.to = document.getElementById('rpd-to').value;
     RP.daily.details = document.getElementById('rpd-details').checked;
+    const from = document.getElementById('rpd-from').value;
+    const to = document.getElementById('rpd-to').value;
+    const aTo = document.getElementById('audit-to');
+    const aFrom = document.getElementById('audit-from');
+    if (aTo) aTo.value = to;
+    if (aFrom) aFrom.value = from;
+    if (typeof onAuditFromChange === 'function') onAuditFromChange(); // يحفظ «من» في الجرد
     renderReport('daily');
   };
-  window.rpTodayDaily = function () {
-    RP.daily.from = todayISO(); RP.daily.to = todayISO();
-    renderReport('daily');
-  };
-
   // ---------- ربط التقارير الجديدة بقسم التقارير ----------
   const CUSTOM = {
     itemcard_inventory: () => renderItemReport('inventory'),
