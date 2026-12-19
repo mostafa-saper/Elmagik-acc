@@ -280,11 +280,105 @@
     if (typeof onAuditFromChange === 'function') onAuditFromChange(); // يحفظ «من» في الجرد
     renderReport('daily');
   };
+  // ---------- تقرير ربحية الأصناف (سعر البيع مقابل تكلفة الخامات في التشغيل) ----------
+  function productionUnitCosts(toDate) {
+    const matPrice = new Map((db.materials || []).map((m) => [m.id, N(m.price)]));
+    const map = {};
+    (db.production || []).forEach((po) => {
+      if (toDate && (po.date || '') > toDate) return;
+      let matCost = (po.materials || []).reduce((sum, m) => sum + N(m.qty) * (matPrice.get(m.matId) || 0), 0);
+      if (po.scrapMatId && N(po.scrapQty) > 0) matCost -= N(po.scrapQty) * (matPrice.get(po.scrapMatId) || 0); // الكسر/الراجع بيرجع للخامات
+      const totalOut = (po.products || []).reduce((sum, x) => sum + N(x.qty), 0);
+      if (totalOut <= 0) return;
+      (po.products || []).forEach((x) => {
+        const e = map[x.prodId] || (map[x.prodId] = { cost: 0, qty: 0 });
+        e.cost += matCost * (N(x.qty) / totalOut);
+        e.qty += N(x.qty);
+      });
+    });
+    return map;
+  }
+
+  function renderProfitReport() {
+    const el = document.getElementById('report-content');
+    const { from, to } = auditPeriod();
+    const inR = (d) => (!from || d >= from) && (!to || d <= to);
+    const costs = productionUnitCosts(to);
+    const invMap = new Map((db.inventory || []).map((p) => [p.id, p]));
+    const agg = {};
+    const row = (id, name) => agg[id] || (agg[id] = { name, qty: 0, revenue: 0, stockCost: 0 });
+    (db.invoices || []).filter((inv) => inR(inv.date || '')).forEach((inv) => (inv.items || []).forEach((it) => {
+      const r = row(it.prodId, it.name);
+      const sp = typeof it.stockPrice === 'number' ? it.stockPrice : N(invMap.get(it.prodId)?.price);
+      r.qty += N(it.qty); r.revenue += N(it.qty) * N(it.price); r.stockCost += N(it.qty) * sp;
+    }));
+    (db.returns || []).filter((r0) => inR(r0.date || '')).forEach((r0) => {
+      const r = row(r0.prodId, r0.prodName);
+      const sp = N(invMap.get(r0.prodId)?.price);
+      r.qty -= N(r0.qty); r.revenue -= N(r0.total); r.stockCost -= N(r0.qty) * sp;
+    });
+
+    let tRev = 0, tCost = 0;
+    const list = Object.entries(agg).map(([id, r]) => {
+      const c = costs[id];
+      const unit = c && c.qty > 0 ? c.cost / c.qty : null;
+      const cost = unit !== null ? unit * r.qty : r.stockCost;
+      const profit = r.revenue - cost;
+      tRev += r.revenue; tCost += cost;
+      return { ...r, unit: unit !== null ? unit : (r.qty ? r.stockCost / r.qty : 0), src: unit !== null ? 'تشغيل' : 'سعر المخزن', cost, profit, margin: r.revenue ? (profit / r.revenue) * 100 : 0 };
+    }).sort((a, b) => b.profit - a.profit);
+    const tProfit = tRev - tCost;
+    const period = (from || to) ? `من ${from || 'البداية'} إلى ${to || 'اليوم'}` : 'كل المدة';
+
+    const rows = list.map((r, i) => `<tr>
+      <td class="p-2 border">${i + 1}</td>
+      <td class="p-2 border font-bold">${r.name}</td>
+      <td class="p-2 border">${fmtQty(r2(r.qty))}</td>
+      <td class="p-2 border">${fmt(r.revenue)}</td>
+      <td class="p-2 border">${fmt(r.unit)}</td>
+      <td class="p-2 border text-xs ${r.src === 'تشغيل' ? 'text-emerald-700' : 'text-amber-700'} font-bold">${r.src}</td>
+      <td class="p-2 border">${fmt(r.cost)}</td>
+      <td class="p-2 border font-extrabold ${r.profit >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${r.profit >= 0 ? '+' : ''}${fmt(r.profit)}</td>
+      <td class="p-2 border font-bold">${r.margin.toFixed(1)}%</td>
+    </tr>`).join('') || '<tr><td colspan="9" class="p-6 text-center text-zinc-400">لا توجد مبيعات في هذه الفترة</td></tr>';
+
+    el.innerHTML = `
+      <h3 class="font-extrabold text-lg mb-1">تقرير ربحية الأصناف</h3>
+      <p class="text-xs text-zinc-500 mb-3">الفترة: ${period} | تاريخ التقرير: ${todayISO()}</p>
+      <div class="no-print flex flex-wrap items-end gap-2 mb-4 bg-zinc-50 p-3 rounded-xl border">
+        <div><label class="block text-xs font-bold text-zinc-600 mb-1">من</label><input type="date" id="rpf-from" value="${from}" onchange="rpApplyProfit()" class="px-3 py-2 border rounded-xl text-sm" /></div>
+        <div><label class="block text-xs font-bold text-zinc-600 mb-1">إلى</label><input type="date" id="rpf-to" value="${to}" onchange="rpApplyProfit()" class="px-3 py-2 border rounded-xl text-sm" /></div>
+        <span class="text-[11px] text-zinc-500 pb-2">الفترة مرتبطة بصفحة «الجرد وصافي الربح»</span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4 text-center text-xs">
+        <div class="bg-zinc-950 text-white rounded-xl p-3"><div class="text-zinc-400">إجمالي المبيعات (صافي المرتجع)</div><div class="text-base font-extrabold text-amber-400">${fmt(tRev)} ج.م</div></div>
+        <div class="bg-zinc-950 text-white rounded-xl p-3"><div class="text-zinc-400">إجمالي التكلفة</div><div class="text-base font-extrabold text-sky-400">${fmt(tCost)} ج.م</div></div>
+        <div class="bg-zinc-950 text-white rounded-xl p-3"><div class="text-zinc-400">إجمالي الربح</div><div class="text-base font-extrabold ${tProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmt(tProfit)} ج.م</div></div>
+        <div class="bg-zinc-950 text-white rounded-xl p-3"><div class="text-zinc-400">هامش الربح</div><div class="text-base font-extrabold">${tRev ? ((tProfit / tRev) * 100).toFixed(1) : '0.0'}%</div></div>
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-sm border-collapse">
+        <thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">#</th><th class="p-2 border text-right">الصنف</th><th class="p-2 border text-right">الكمية المباعة</th><th class="p-2 border text-right">إجمالي البيع</th><th class="p-2 border text-right">تكلفة الوحدة</th><th class="p-2 border text-right">مصدر التكلفة</th><th class="p-2 border text-right">إجمالي التكلفة</th><th class="p-2 border text-right">الربح</th><th class="p-2 border text-right">الهامش</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      <p class="text-[11px] text-zinc-500 mt-3">طريقة الحساب: تكلفة الوحدة = (قيمة الخامات المسحوبة في أوامر التشغيل − قيمة الكسر/الراجع) ÷ الكمية المنتجة، وبتتوزع على المنتجات حسب كمية كل واحد في الأمر. الخامات بأسعارها الحالية في صفحة الخامات. الصنف اللي ماله أوامر تشغيل بتتحسب تكلفته بسعر المخزن وقت البيع (مكتوب «سعر المخزن»). ما فيهاش مصاريف العمالة والكهرباء.</p>`;
+  }
+  window.rpApplyProfit = function () {
+    const from = document.getElementById('rpf-from').value;
+    const to = document.getElementById('rpf-to').value;
+    const aTo = document.getElementById('audit-to');
+    const aFrom = document.getElementById('audit-from');
+    if (aTo) aTo.value = to;
+    if (aFrom) aFrom.value = from;
+    if (typeof onAuditFromChange === 'function') onAuditFromChange();
+    renderReport('profit');
+  };
+
   // ---------- ربط التقارير الجديدة بقسم التقارير ----------
   const CUSTOM = {
     itemcard_inventory: () => renderItemReport('inventory'),
     itemcard_materials: () => renderItemReport('materials'),
-    daily: () => renderDailyReport()
+    daily: () => renderDailyReport(),
+    profit: () => renderProfitReport()
   };
   const origRenderReport = window.renderReport;
   window.renderReport = function (type) {
@@ -464,7 +558,8 @@
     [
       ['itemcard_inventory', 'تقرير أصناف المخزن'],
       ['itemcard_materials', 'تقرير أصناف الخامات'],
-      ['daily', 'يومية الخزينة والمحافظ']
+      ['daily', 'يومية الخزينة والمحافظ'],
+      ['profit', 'ربحية الأصناف']
     ].forEach(([key, label]) => {
       const b = document.createElement('button');
       b.className = 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700';
