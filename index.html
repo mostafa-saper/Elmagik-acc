@@ -246,7 +246,7 @@
         <!-- 7. SALES INVOICES -->
         <section id="sec-invoices" class="app-section hidden space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
-            <p class="text-sm text-zinc-600">الفاتورة تخصم تلقائياً من <b>المخزن</b>، وتنزل تفصيلياً في <b>كشف حساب العميل</b>، وتسجل المدفوع في <b>الخزينة</b> (أو اختر <b>بيع نقدي سريع</b>).</p>
+            <p class="text-sm text-zinc-600">الفاتورة تخصم تلقائياً من <b>المخزن</b>، وتعرض رصيد العميل الحالي، وتنزل تفصيلياً في <b>كشف حساب العميل</b>، وتسجل المدفوع في <b>الخزينة</b>.</p>
             <button onclick="openInvoiceModal()" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow"><i class="fa-solid fa-file-circle-plus"></i> فاتورة مبيعات جديدة</button>
           </div>
           <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto"><table class="w-full text-sm text-right"><thead class="bg-zinc-950 text-amber-400"><tr><th class="p-3 font-bold">رقم الفاتورة</th><th class="p-3 font-bold">التاريخ</th><th class="p-3 font-bold">العميل</th><th class="p-3 font-bold">الأصناف</th><th class="p-3 font-bold">الإجمالي</th><th class="p-3 font-bold">المدفوع</th><th class="p-3 font-bold">المتبقي (آجل)</th><th class="p-3 font-bold text-center">إجراءات</th></tr></thead><tbody id="invoices-tbody" class="divide-y divide-zinc-100"></tbody></table></div>
@@ -539,7 +539,7 @@
       materials: ['إدارة الخامات', 'متابعة أرصدة الخامات والأوزان والتكاليف'],
       production: ['أوامر التشغيل والتصنيع', 'سحب الخامات وإضافة المنتجات التامة تلقائياً في المخزن'],
       treasury: ['يومية الخزينة', 'متابعة النقدية (كاش)، فودافون كاش، واتصالات كاش'],
-      invoices: ['فواتير المبيعات', 'إنشاء فواتير مربوطة تلقائياً بالمخزن والعملاء والخزينة (مع عرض وطباعة تفصيلية)'],
+      invoices: ['فواتير المبيعات', 'إنشاء فواتير مربوطة تلقائياً بالمخزن والعملاء والخزينة (مع إرسال صورة واتساب)'],
       purchases: ['فواتير المشتريات (خامات)', 'تضيف الكمية للخامات والمبلغ للموردين وتُسجل بالخزينة'],
       audit: ['الجرد الشامل وصافي المركز المالي', 'كشف حساب تفصيلي للنقدية والمحافظ، العملاء، الموردين، المخزن، الخامات، وفواتير المبيعات وفروق الأسعار'],
       reports: ['التقارير الشاملة', 'تقارير جاهزة للعرض والطباعة'],
@@ -580,6 +580,63 @@
       overlay.classList.add('hidden'); overlay.classList.remove('flex');
     }
 
+    function formatEgyptWhatsAppPhone(rawPhone) {
+      let digits = String(rawPhone || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('00')) digits = digits.slice(2);
+      if (digits.startsWith('0') && digits.length === 11) digits = '2' + digits;
+      if (digits.length === 10 && digits.startsWith('1')) digits = '20' + digits;
+      return digits;
+    }
+
+    function buildCustomerStatementText(type, partyId) {
+      const p = (db[type] || []).find(x => x.id === partyId);
+      if (!p) return '';
+      const txs = (db.partyTx || [])
+        .filter(x => x.partyType === type && x.partyId === partyId)
+        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+      const openingTx = txs.find(x => x.kind === 'opening');
+      const openingBal = openingTx ? (Number(openingTx.amount) || 0) : 0;
+
+      const lines = [
+        `*كشف حساب — شركة الماجيك لصناعة البلاستيك*`,
+        `العميل: *${p.name}*`,
+        `التاريخ: ${todayISO()}`,
+        `رصيد بداية المدة: *${fmt(openingBal)} ج.م*`,
+        `--------------------------------`
+      ];
+
+      txs.filter(x => x.kind !== 'opening').forEach(x => {
+        const inv = x.invoiceId ? (db.invoices || []).find(i => i.id === x.invoiceId) : null;
+        const kindTxt = partyKindLabel(type, x.kind);
+        lines.push(`• ${x.date} | ${kindTxt}: *${fmt(x.amount)} ج.م*`);
+        if (inv && (inv.items || []).length) {
+          const itemsTxt = inv.items.map(it => `${it.name} (${fmtQty(it.qty)}×${fmt(it.price)})`).join('، ');
+          lines.push(`  الأصناف: ${itemsTxt}`);
+        } else if (x.note) {
+          lines.push(`  البيان: ${x.note}`);
+        }
+      });
+
+      lines.push(`--------------------------------`);
+      lines.push(`الرصيد الحالي المستحق: *${fmt(p.balance)} ج.م*`);
+      return lines.join('\n');
+    }
+
+    function sendStatementWhatsApp(type, partyId) {
+      const p = (db[type] || []).find(x => x.id === partyId);
+      if (!p) return;
+      const phone = formatEgyptWhatsAppPhone(p.phone);
+      const text = encodeURIComponent(buildCustomerStatementText(type, partyId));
+      const url = phone
+        ? `https://wa.me/${phone}?text=${text}`
+        : `https://wa.me/?text=${text}`;
+      if (!phone) alert('رقم هاتف العميل غير مسجل أو غير واضح — هيفتح واتساب تختار العميل يدوياً.');
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    // ==================== USERS ====================
     function renderUsers() {
       const tbody = document.getElementById('users-tbody');
       if (!tbody) return;
@@ -906,9 +963,40 @@
     function saveParty(e, type, id) {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const rec = { id: id || uid(), name: fd.get('name').trim(), phone: fd.get('phone').trim(), balance: Number(fd.get('balance')) || 0, notes: fd.get('notes').trim() };
+      const openingBalance = Number(fd.get('balance')) || 0;
+      const rec = {
+        id: id || uid(),
+        name: fd.get('name').trim(),
+        phone: fd.get('phone').trim(),
+        balance: openingBalance,
+        notes: fd.get('notes').trim()
+      };
       if (!db[type]) db[type] = [];
-      if (id) { const idx = db[type].findIndex(x => x.id === id); if (idx > -1) db[type][idx] = rec; } else db[type].push(rec);
+      if (!db.partyTx) db.partyTx = [];
+
+      if (id) {
+        const idx = db[type].findIndex(x => x.id === id);
+        if (idx > -1) db[type][idx] = rec;
+        const opIdx = db.partyTx.findIndex(t => t.partyType === type && t.partyId === id && t.kind === 'opening');
+        if (opIdx > -1) {
+          db.partyTx[opIdx].amount = openingBalance;
+        } else if (openingBalance !== 0) {
+          db.partyTx.unshift({
+            id: uid(), partyType: type, partyId: id,
+            date: todayISO(), kind: 'opening', amount: openingBalance,
+            wallet: 'cash', note: 'رصيد بداية المدة', treasuryId: null
+          });
+        }
+      } else {
+        db[type].push(rec);
+        if (openingBalance !== 0) {
+          db.partyTx.push({
+            id: uid(), partyType: type, partyId: rec.id,
+            date: todayISO(), kind: 'opening', amount: openingBalance,
+            wallet: 'cash', note: 'رصيد بداية المدة', treasuryId: null
+          });
+        }
+      }
       saveDB(); closeModal();
     }
 
@@ -961,6 +1049,7 @@
     }
 
     function partyKindLabel(type, kind) {
+      if (kind === 'opening') return 'رصيد بداية المدة';
       if (kind === 'invoice') return 'فاتورة مبيعات';
       if (type === 'manufacturing') return kind === 'in' ? 'دخول مصنعية (+)' : 'خروج مصنعية (-)';
       const m = partyMeta[type] || { payLabel: 'سداد', debtLabel: 'مديونية' };
@@ -971,10 +1060,13 @@
       const p = (db[type] || []).find(x => x.id === partyId); if (!p) return;
       const txs = (db.partyTx || []).filter(x => x.partyType === type && x.partyId === partyId).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
       const invoicesForParty = type === 'customers' ? (db.invoices || []).filter(inv => inv.customerId === partyId) : [];
+      const openingTx = txs.find(x => x.kind === 'opening');
+      const openingBal = openingTx ? (Number(openingTx.amount) || 0) : 0;
 
       openModal(`كشف حساب: ${p.name}`, `
         <div class="text-xs space-y-4">
           <div class="bg-zinc-950 text-white p-3 rounded-xl flex flex-wrap justify-between gap-2">
+            <span>رصيد البداية: <b class="text-sky-400">${fmt(openingBal)} ج.م</b></span>
             <span>الرصيد الحالي: <b class="text-amber-400">${fmt(p.balance)} ج.م</b></span>
             <span>الهاتف: <b>${p.phone || '-'}</b></span>
             <span>عدد الفواتير: <b class="text-emerald-400">${invoicesForParty.length}</b></span>
@@ -988,10 +1080,11 @@
                   const itemsDetail = inv && (inv.items || []).length
                     ? `<div class="text-[11px] text-zinc-600 mt-1">${inv.items.map(it => `${it.name} (${fmtQty(it.qty)} × ${fmt(it.price)})`).join(' • ')}</div>`
                     : '';
+                  const kindLabel = partyKindLabel(type, x.kind);
                   return `<tr>
                     <td class="p-2 border whitespace-nowrap">${x.date}</td>
-                    <td class="p-2 border font-bold whitespace-nowrap">${partyKindLabel(type, x.kind)}</td>
-                    <td class="p-2 border whitespace-nowrap">${walletShort(x.wallet || 'cash')}</td>
+                    <td class="p-2 border font-bold whitespace-nowrap ${x.kind === 'opening' ? 'text-sky-700' : ''}">${kindLabel}</td>
+                    <td class="p-2 border whitespace-nowrap">${x.kind === 'opening' ? '-' : walletShort(x.wallet || 'cash')}</td>
                     <td class="p-2 border font-bold whitespace-nowrap">${fmt(x.amount)} ج.م</td>
                     <td class="p-2 border">${x.note || '-'}${itemsDetail}</td>
                     <td class="p-2 border text-center whitespace-nowrap">${inv ? `<button onclick="openInvoiceViewModal('${inv.id}')" class="px-2 py-1 rounded bg-zinc-900 text-amber-400 hover:bg-zinc-800 text-[11px] font-bold">عرض #${inv.number}</button>` : '-'}</td>
@@ -1000,7 +1093,10 @@
               </tbody>
             </table>
           </div>
-          <div class="no-print flex justify-end"><button onclick="window.print()" class="px-4 py-2 rounded-xl bg-zinc-950 text-amber-400 font-bold text-xs"><i class="fa-solid fa-print ml-1"></i> طباعة كشف الحساب</button></div>
+          <div class="no-print flex flex-wrap justify-end gap-2">
+            <button onclick="sendStatementWhatsApp('${type}','${partyId}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"><i class="fa-brands fa-whatsapp ml-1"></i> إرسال واتساب</button>
+            <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-zinc-950 text-amber-400 font-bold text-xs"><i class="fa-solid fa-print ml-1"></i> طباعة كشف الحساب</button>
+          </div>
         </div>`, 'max-w-3xl');
     }
 
@@ -1218,45 +1314,190 @@
           <td class="p-3 text-rose-600 font-bold whitespace-nowrap">${fmt(inv.remaining)} ج.م</td>
           <td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse">
             <button onclick="openInvoiceViewModal('${inv.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-amber-400 hover:bg-zinc-800 text-xs font-bold"><i class="fa-solid fa-eye"></i> عرض</button>
+            <button onclick="sendInvoiceImageWhatsApp('${inv.id}', this)" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold"><i class="fa-brands fa-whatsapp"></i> صورة</button>
             ${canEditOrDelete() ? `<button onclick="deleteInvoice('${inv.id}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs"><i class="fa-solid fa-trash"></i></button>` : ''}
           </td>
         </tr>`;
       }).join('');
     }
 
+    function getInvoiceCustomerBalance(inv) {
+      if (!inv || !inv.customerId || inv.customerId === 'cash_sale') return 0;
+      const c = (db.customers || []).find(x => x.id === inv.customerId);
+      return c ? (Number(c.balance) || 0) : (Number(inv.customerBalanceAfter) || 0);
+    }
+
     function openInvoiceViewModal(invId) {
       const inv = (db.invoices || []).find(x => x.id === invId);
       if (!inv) return;
+      const custBal = getInvoiceCustomerBalance(inv);
+      const custObj = inv.customerId && inv.customerId !== 'cash_sale' ? (db.customers || []).find(x => x.id === inv.customerId) : null;
+
       openModal(`فاتورة مبيعات #${inv.number}`, `
         <div class="text-xs space-y-4">
-          <div class="bg-zinc-950 text-white p-4 rounded-xl flex flex-wrap justify-between gap-2 border border-amber-500/40">
-            <div>
-              <div class="font-extrabold text-amber-400 text-sm">شركة الماجيك لصناعة البلاستيك</div>
-              <div class="text-zinc-300 mt-0.5">العميل: <b>${inv.customerName}</b></div>
+          <div id="invoice-capture-card" class="bg-white p-5 rounded-2xl border-2 border-amber-500/40 space-y-4">
+            <div class="bg-zinc-950 text-white p-4 rounded-xl flex flex-wrap items-center justify-between gap-3 border border-amber-500/40">
+              <div class="flex items-center gap-3">
+                <img src="LOGO.PNG" alt="AL-MAGIC" class="h-12 w-auto object-contain rounded bg-black p-1" onerror="this.style.display='none'" />
+                <div>
+                  <div class="font-extrabold text-amber-400 text-sm">شركة الماجيك لصناعة البلاستيك</div>
+                  <div class="text-zinc-300 mt-0.5">العميل: <b>${inv.customerName}</b>${custObj?.phone ? ` (${custObj.phone})` : ''}</div>
+                </div>
+              </div>
+              <div class="text-left">
+                <div>رقم الفاتورة: <b class="text-amber-400">#${inv.number}</b></div>
+                <div>التاريخ: <b>${inv.date}</b></div>
+                <div>المحفظة: <b>${walletShort(inv.wallet || 'cash')}</b></div>
+              </div>
             </div>
-            <div class="text-left">
-              <div>رقم الفاتورة: <b class="text-amber-400">#${inv.number}</b></div>
-              <div>التاريخ: <b>${inv.date}</b></div>
-              <div>المحفظة: <b>${walletShort(inv.wallet || 'cash')}</b></div>
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse">
+                <thead><tr class="bg-zinc-100 text-zinc-900"><th class="p-2 border">#</th><th class="p-2 border text-right">الصنف</th><th class="p-2 border">الكمية</th><th class="p-2 border">سعر الوحدة</th><th class="p-2 border">الإجمالي</th></tr></thead>
+                <tbody>
+                  ${(inv.items || []).map((it, idx) => `<tr><td class="p-2 border text-center">${idx+1}</td><td class="p-2 border font-bold">${it.name}</td><td class="p-2 border text-center">${fmtQty(it.qty)}</td><td class="p-2 border text-center">${fmt(it.price)} ج.م</td><td class="p-2 border text-center font-bold">${fmt(it.total)} ج.م</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center bg-zinc-50 p-3 rounded-xl border">
+              <div><div class="text-zinc-500">الإجمالي</div><div class="font-extrabold text-zinc-900 text-sm">${fmt(inv.total)} ج.م</div></div>
+              <div><div class="text-zinc-500">المدفوع</div><div class="font-extrabold text-emerald-700 text-sm">${fmt(inv.paid)} ج.م</div></div>
+              <div><div class="text-zinc-500">المتبقي</div><div class="font-extrabold text-rose-600 text-sm">${fmt(inv.remaining)} ج.م</div></div>
+              <div class="bg-zinc-950 text-white rounded-lg p-1.5"><div class="text-amber-300 text-[10px]">رصيد العميل الحالي</div><div class="font-extrabold text-amber-400 text-sm">${inv.customerId === 'cash_sale' ? 'نقدي' : fmt(custBal) + ' ج.م'}</div></div>
             </div>
           </div>
-          <div class="overflow-x-auto">
-            <table class="w-full border-collapse">
-              <thead><tr class="bg-zinc-100 text-zinc-900"><th class="p-2 border">#</th><th class="p-2 border text-right">الصنف</th><th class="p-2 border">الكمية</th><th class="p-2 border">سعر الوحدة</th><th class="p-2 border">الإجمالي</th></tr></thead>
-              <tbody>
-                ${(inv.items || []).map((it, idx) => `<tr><td class="p-2 border text-center">${idx+1}</td><td class="p-2 border font-bold">${it.name}</td><td class="p-2 border text-center">${fmtQty(it.qty)}</td><td class="p-2 border text-center">${fmt(it.price)} ج.م</td><td class="p-2 border text-center font-bold">${fmt(it.total)} ج.م</td></tr>`).join('')}
-              </tbody>
-            </table>
-          </div>
-          <div class="grid grid-cols-3 gap-2 text-center bg-zinc-50 p-3 rounded-xl border">
-            <div><div class="text-zinc-500">الإجمالي</div><div class="font-extrabold text-zinc-900 text-sm">${fmt(inv.total)} ج.م</div></div>
-            <div><div class="text-zinc-500">المدفوع</div><div class="font-extrabold text-emerald-700 text-sm">${fmt(inv.paid)} ج.م</div></div>
-            <div><div class="text-zinc-500">المتبقي</div><div class="font-extrabold text-rose-600 text-sm">${fmt(inv.remaining)} ج.م</div></div>
-          </div>
-          <div class="no-print flex justify-end gap-2">
+          <div class="no-print flex flex-wrap justify-end gap-2">
+            <button onclick="sendInvoiceImageWhatsApp('${inv.id}', this)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"><i class="fa-brands fa-whatsapp ml-1"></i> إرسال الفاتورة صورة واتساب</button>
             <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-zinc-950 text-amber-400 font-bold text-xs"><i class="fa-solid fa-print ml-1"></i> طباعة الفاتورة</button>
           </div>
         </div>`, 'max-w-2xl');
+    }
+
+    async function renderInvoiceImageDataUrl(inv) {
+      const custBal = getInvoiceCustomerBalance(inv);
+      const custObj = inv.customerId && inv.customerId !== 'cash_sale' ? (db.customers || []).find(x => x.id === inv.customerId) : null;
+
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;left:-9999px;top:0;width:720px;background:#ffffff;padding:20px;direction:rtl;z-index:-1;';
+      host.innerHTML = `
+        <div style="border:2px solid #d4af37;border-radius:16px;padding:18px;background:#fff;font-family:'Cairo',sans-serif;">
+          <div style="background:#09090b;color:#fff;padding:14px 16px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <div>
+              <div style="font-size:18px;font-weight:800;color:#f5d061;">شركة الماجيك لصناعة البلاستيك</div>
+              <div style="font-size:12px;color:#e4e4e7;margin-top:4px;">العميل: <b>${inv.customerName}</b>${custObj?.phone ? ` — ${custObj.phone}` : ''}</div>
+            </div>
+            <div style="text-align:left;font-size:12px;">
+              <div>فاتورة رقم: <b style="color:#f5d061;">#${inv.number}</b></div>
+              <div>التاريخ: <b>${inv.date}</b></div>
+              <div>الدفع: <b>${walletShort(inv.wallet || 'cash')}</b></div>
+            </div>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px;">
+            <thead>
+              <tr style="background:#18181b;color:#f5d061;">
+                <th style="padding:8px;border:1px solid #3f3f46;">#</th>
+                <th style="padding:8px;border:1px solid #3f3f46;text-align:right;">الصنف</th>
+                <th style="padding:8px;border:1px solid #3f3f46;">الكمية</th>
+                <th style="padding:8px;border:1px solid #3f3f46;">السعر</th>
+                <th style="padding:8px;border:1px solid #3f3f46;">الإجمالي</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(inv.items || []).map((it, i) => `
+                <tr>
+                  <td style="padding:8px;border:1px solid #e4e4e7;text-align:center;">${i + 1}</td>
+                  <td style="padding:8px;border:1px solid #e4e4e7;font-weight:700;">${it.name}</td>
+                  <td style="padding:8px;border:1px solid #e4e4e7;text-align:center;">${fmtQty(it.qty)}</td>
+                  <td style="padding:8px;border:1px solid #e4e4e7;text-align:center;">${fmt(it.price)} ج.م</td>
+                  <td style="padding:8px;border:1px solid #e4e4e7;text-align:center;font-weight:700;">${fmt(it.total)} ج.م</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:12px;">
+            <div style="background:#f4f4f5;padding:10px;border-radius:10px;"><div style="color:#71717a;">الإجمالي</div><div style="font-weight:800;font-size:14px;">${fmt(inv.total)} ج.م</div></div>
+            <div style="background:#ecfdf5;padding:10px;border-radius:10px;"><div style="color:#047857;">المدفوع</div><div style="font-weight:800;font-size:14px;color:#047857;">${fmt(inv.paid)} ج.م</div></div>
+            <div style="background:#fff1f2;padding:10px;border-radius:10px;"><div style="color:#be123c;">المتبقي</div><div style="font-weight:800;font-size:14px;color:#be123c;">${fmt(inv.remaining)} ج.م</div></div>
+            <div style="background:#09090b;color:#fff;padding:10px;border-radius:10px;"><div style="color:#f5d061;font-size:11px;">رصيد العميل الحالي</div><div style="font-weight:800;font-size:14px;color:#f5d061;">${inv.customerId === 'cash_sale' ? 'نقدي' : fmt(custBal) + ' ج.م'}</div></div>
+          </div>
+        </div>`;
+      document.body.appendChild(host);
+      try {
+        const canvas = await html2canvas(host.firstElementChild, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png', 0.96));
+        return { dataUrl: canvas.toDataURL('image/png'), blob };
+      } finally {
+        host.remove();
+      }
+    }
+
+    async function sendInvoiceImageWhatsApp(invId, btnEl = null) {
+      const inv = (db.invoices || []).find(x => x.id === invId);
+      if (!inv) return;
+      const origHTML = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
+
+      try {
+        const { dataUrl, blob } = await renderInvoiceImageDataUrl(inv);
+        const fileName = `فاتورة_${inv.number}_${inv.customerName.replace(/\s+/g, '_')}.png`;
+        const custObj = inv.customerId && inv.customerId !== 'cash_sale' ? (db.customers || []).find(x => x.id === inv.customerId) : null;
+        const custBal = getInvoiceCustomerBalance(inv);
+        const phone = formatEgyptWhatsAppPhone(custObj?.phone);
+        const caption = [
+          `*فاتورة #${inv.number} — شركة الماجيك لصناعة البلاستيك*`,
+          `العميل: *${inv.customerName}*`,
+          `الإجمالي: *${fmt(inv.total)} ج.م* | المدفوع: *${fmt(inv.paid)} ج.م* | المتبقي: *${fmt(inv.remaining)} ج.م*`,
+          inv.customerId === 'cash_sale' ? '' : `رصيد العميل الحالي: *${fmt(custBal)} ج.م*`
+        ].filter(Boolean).join('\n');
+
+        const file = blob ? new File([blob], fileName, { type: 'image/png' }) : null;
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ title: `فاتورة #${inv.number}`, text: caption, files: [file] });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        try { if (navigator.clipboard && window.ClipboardItem && blob) await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); } catch (e) {}
+
+        const waUrl = phone
+          ? `https://wa.me/${phone}?text=${encodeURIComponent(caption)}`
+          : `https://wa.me/?text=${encodeURIComponent(caption)}`;
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+        alert('تم تحميل صورة الفاتورة على جهازك وفتح واتساب — أرفق الصورة (أو الصقها مباشرة) وأرسلها.');
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHTML; }
+      }
+    }
+
+    function updateInvoiceCustomerBalanceBanner() {
+      const box = document.getElementById('inv-customer-balance-box');
+      const sel = document.getElementById('inv-customer');
+      if (!box || !sel) return;
+      const val = sel.value;
+      const total = tempInvoiceItems.reduce((s, it) => s + it.total, 0);
+      const paid = Number(document.getElementById('inv-paid')?.value) || 0;
+      const rem = Math.max(0, total - paid);
+
+      if (val === 'cash_sale') {
+        box.innerHTML = `<span>النوع: <b class="text-emerald-400">بيع نقدي سريع</b></span><span>إجمالي الفاتورة: <b class="text-amber-400">${fmt(total)} ج.م</b></span>`;
+        return;
+      }
+      const c = (db.customers || []).find(x => x.id === val);
+      const curBal = Number(c?.balance) || 0;
+      const nextBal = curBal + rem;
+      box.innerHTML = `
+        <span>الرصيد الحالي في حساب العميل: <b class="text-amber-400">${fmt(curBal)} ج.م</b></span>
+        <span>متبقي الفاتورة: <b class="text-rose-400">${fmt(rem)} ج.م</b></span>
+        <span>الرصيد المتوقع بعد الفاتورة: <b class="text-emerald-400">${fmt(nextBal)} ج.م</b></span>`;
     }
 
     function openInvoiceModal() {
@@ -1265,9 +1506,10 @@
       openModal('فاتورة مبيعات جديدة', `
         <form onsubmit="saveInvoice(event)" class="space-y-4">
           <div class="grid grid-cols-2 gap-3">
-            <select id="inv-customer" class="px-3 py-2 border rounded-xl text-sm"><option value="cash_sale">بيع نقدي سريع</option>${db.customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}</select>
+            <select id="inv-customer" onchange="updateInvoiceCustomerBalanceBanner()" class="px-3 py-2 border rounded-xl text-sm"><option value="cash_sale">بيع نقدي سريع</option>${db.customers.map(c => `<option value="${c.id}">${c.name} (${fmt(c.balance)} ج.م)</option>`).join('')}</select>
             <input type="date" id="inv-date" value="${todayISO()}" class="px-3 py-2 border rounded-xl text-sm" />
           </div>
+          <div id="inv-customer-balance-box" class="bg-zinc-950 text-white px-4 py-2.5 rounded-xl border border-amber-500/40 text-xs flex flex-wrap justify-between gap-2"></div>
           <div class="grid grid-cols-12 gap-2">
             <select id="inv-prod" onchange="syncInvPrice()" class="col-span-6 px-2 py-2 border rounded-xl text-xs">${db.inventory.map(p => `<option value="${p.id}" data-price="${p.price}">${p.name} (${fmt(p.qty)})</option>`).join('')}</select>
             <input type="number" step="0.01" id="inv-qty" value="1" class="col-span-2 px-2 py-2 border rounded-xl text-xs" />
@@ -1276,11 +1518,12 @@
           </div>
           <div id="inv-items-list" class="text-xs space-y-1 bg-zinc-50 p-2 rounded-xl border"></div>
           <div class="grid grid-cols-2 gap-3">
-            <div><label class="block text-xs font-bold text-zinc-600 mb-1">المدفوع (ج.م)</label><input type="number" step="0.01" id="inv-paid" value="0" placeholder="المدفوع" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">المدفوع (ج.م)</label><input type="number" step="0.01" id="inv-paid" oninput="updateInvoiceCustomerBalanceBanner()" value="0" placeholder="المدفوع" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
             <div><label class="block text-xs font-bold text-zinc-600 mb-1">المحفظة / الخزينة</label><select id="inv-wallet" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="cash">كاش</option><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option></select></div>
           </div>
           <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm font-semibold">إلغاء</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ الفاتورة</button></div>
         </form>`, 'max-w-2xl');
+      updateInvoiceCustomerBalanceBanner();
     }
 
     function syncInvPrice() {
@@ -1294,11 +1537,13 @@
       if (!prod || qty <= 0) return;
       tempInvoiceItems.push({ prodId: prod.id, name: prod.name, qty, price, stockPrice: Number(prod.price) || 0, total: qty * price });
       document.getElementById('inv-items-list').innerHTML = tempInvoiceItems.map((it, idx) => `<div class="flex justify-between items-center py-0.5"><span>${idx+1}. ${it.name}: ${fmtQty(it.qty)} × ${fmt(it.price)} = <b>${fmt(it.total)} ج.م</b></span><button type="button" onclick="removeInvItem(${idx})" class="text-rose-600 text-xs">حذف</button></div>`).join('');
+      updateInvoiceCustomerBalanceBanner();
     }
 
     function removeInvItem(idx) {
       tempInvoiceItems.splice(idx, 1);
       document.getElementById('inv-items-list').innerHTML = tempInvoiceItems.map((it, i) => `<div class="flex justify-between items-center py-0.5"><span>${i+1}. ${it.name}: ${fmtQty(it.qty)} × ${fmt(it.price)} = <b>${fmt(it.total)} ج.م</b></span><button type="button" onclick="removeInvItem(${i})" class="text-rose-600 text-xs">حذف</button></div>`).join('');
+      updateInvoiceCustomerBalanceBanner();
     }
 
     function saveInvoice(e) {
@@ -1309,12 +1554,14 @@
       const invNum = 1001 + db.invoices.length;
       const invId = uid();
       const rem = Math.max(0, total - paid);
+      let customerBalanceAfter = 0;
 
       if (custId !== 'cash_sale') {
         const c = db.customers.find(x => x.id === custId);
         if (c) {
           custName = c.name;
           if (rem > 0) c.balance = (Number(c.balance) || 0) + rem;
+          customerBalanceAfter = Number(c.balance) || 0;
           const itemsSummary = tempInvoiceItems.map(it => `${it.name} (${fmtQty(it.qty)}×${fmt(it.price)})`).join('، ');
           if (!db.partyTx) db.partyTx = [];
           db.partyTx.push({
@@ -1335,8 +1582,10 @@
       tempInvoiceItems.forEach(it => { const p = db.inventory.find(x => x.id === it.prodId); if (p) p.qty = Math.max(0, Number(p.qty) - it.qty); });
       let treasuryId = null;
       if (paid > 0) { treasuryId = uid(); db.treasury.push({ id: treasuryId, date, wallet, type: 'in', amount: paid, note: `فاتورة مبيعات #${invNum} - ${custName}` }); }
-      db.invoices.push({ id: invId, number: invNum, date, customerId: custId, customerName: custName, items: [...tempInvoiceItems], total, paid, remaining: Math.max(0, total - paid), wallet, treasuryId });
+      const newInvoice = { id: invId, number: invNum, date, customerId: custId, customerName: custName, customerBalanceAfter, items: [...tempInvoiceItems], total, paid, remaining: Math.max(0, total - paid), wallet, treasuryId };
+      db.invoices.push(newInvoice);
       saveDB(); closeModal();
+      openInvoiceViewModal(invId);
     }
 
     function deleteInvoice(id) {
