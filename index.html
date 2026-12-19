@@ -2765,7 +2765,7 @@
           tempPurchaseItems.forEach((it, idx) => { db.partyTx.push({ id: uid(), partyType: 'suppliers', partyId: s.id, date, kind: 'purchase_item', amount: it.total, qty: it.qty, unitPrice: it.price, itemName: it.name, purchaseNumber: purNum, wallet, note: `مشتريات #${purNum} — صنف ${idx + 1}: ${it.name} (${fmtQty(it.qty)} × ${fmt(it.price)} ج.م)`, purchaseId: purId, treasuryId: null }); });
         }
       } else { paid = total; }
-      tempPurchaseItems.forEach(it => { const m = db.materials.find(x => x.id === it.matId); if (m) { m.qty = (Number(m.qty) || 0) + it.qty; m.price = it.price; } });
+      tempPurchaseItems.forEach(it => { const m = db.materials.find(x => x.id === it.matId); if (m) { m.qty = (Number(m.qty) || 0) + it.qty; } });
       let treasuryId = null;
       if (paid > 0) { treasuryId = uid(); db.treasury.push({ id: treasuryId, date, wallet, type: 'out', amount: paid, note: `فاتورة مشتريات #${purNum} - ${suppName}` }); }
       db.purchases.push({ id: purId, number: purNum, date, supplierId: suppId, supplierName: suppName, items: [...tempPurchaseItems], total, paid, remaining: Math.max(0, total - paid), wallet, treasuryId });
@@ -3373,6 +3373,6 @@
     if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); }); }
     setTimeout(() => document.getElementById('lock-password-input')?.focus(), 150);
   </script>
-<script src="reports-addon.js"></script>
+  <script src="reports-addon.js"></script>
 </body>
 </html>
