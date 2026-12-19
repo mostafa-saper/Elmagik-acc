@@ -246,7 +246,7 @@
         <!-- 7. SALES INVOICES -->
         <section id="sec-invoices" class="app-section hidden space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border gold-border">
-            <p class="text-sm text-zinc-600">الفاتورة تخصم تلقائياً من <b>المخزن</b>، وتعرض رصيد العميل الحالي، وتنزل تفصيلياً في <b>كشف حساب العميل</b>، وتسجل المدفوع في <b>الخزينة</b>.</p>
+            <p class="text-sm text-zinc-600">الفاتورة تخصم تلقائياً من <b>المخزن</b>، وتعرض الحساب القديم والحالي للعميل، وتنزل تفصيلياً في <b>كشف حساب العميل</b>، وتسجل المدفوع في <b>الخزينة</b>.</p>
             <button onclick="openInvoiceModal()" class="px-4 py-2 btn-gold text-sm rounded-xl flex items-center gap-2 transition shadow"><i class="fa-solid fa-file-circle-plus"></i> فاتورة مبيعات جديدة</button>
           </div>
           <div class="bg-white rounded-2xl shadow-sm border gold-border overflow-x-auto"><table class="w-full text-sm text-right"><thead class="bg-zinc-950 text-amber-400"><tr><th class="p-3 font-bold">رقم الفاتورة</th><th class="p-3 font-bold">التاريخ</th><th class="p-3 font-bold">العميل</th><th class="p-3 font-bold">الأصناف</th><th class="p-3 font-bold">الإجمالي</th><th class="p-3 font-bold">المدفوع</th><th class="p-3 font-bold">المتبقي (آجل)</th><th class="p-3 font-bold text-center">إجراءات</th></tr></thead><tbody id="invoices-tbody" class="divide-y divide-zinc-100"></tbody></table></div>
@@ -589,6 +589,146 @@
       return digits;
     }
 
+    function createPdfPageShell(pageNum, totalPagesPlaceholder, titleLabel, subtitleLabel) {
+      const page = document.createElement('div');
+      page.className = 'pdf-page-block';
+      page.style.cssText = 'width:794px;min-height:1123px;background:#ffffff;padding:18px 20px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;direction:rtl;';
+
+      const topBar = document.createElement('div');
+      topBar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #d4af37;padding-bottom:8px;margin-bottom:12px;font-size:11px;color:#3f3f46;';
+      topBar.innerHTML = `<span style="font-weight:800;color:#18181b;">${titleLabel}</span><span>${subtitleLabel}</span>`;
+
+      const body = document.createElement('div');
+      body.className = 'pdf-page-body';
+      body.style.cssText = 'flex:1;display:flex;flex-direction:column;gap:12px;';
+
+      const footer = document.createElement('div');
+      footer.className = 'pdf-page-footer';
+      footer.style.cssText = 'display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e4e4e7;padding-top:8px;margin-top:12px;font-size:10px;color:#71717a;';
+      footer.innerHTML = `<span>تاريخ التصدير: ${todayISO()}</span><span data-page-label>صفحة ${pageNum} ${totalPagesPlaceholder}</span>`;
+
+      page.appendChild(topBar);
+      page.appendChild(body);
+      page.appendChild(footer);
+      return { page, body };
+    }
+
+    function splitTableSectionIntoChunks(sectionEl, maxRowsPerChunk = 16) {
+      const rows = Array.from(sectionEl.querySelectorAll('tbody > tr'));
+      if (rows.length <= maxRowsPerChunk) return [sectionEl.cloneNode(true)];
+
+      const headerBar = sectionEl.firstElementChild ? sectionEl.firstElementChild.cloneNode(true) : null;
+      const thead = sectionEl.querySelector('thead') ? sectionEl.querySelector('thead').cloneNode(true) : null;
+      const chunks = [];
+
+      for (let i = 0; i < rows.length; i += maxRowsPerChunk) {
+        const part = document.createElement('div');
+        part.className = sectionEl.className;
+        if (i === 0 && headerBar) {
+          part.appendChild(headerBar.cloneNode(true));
+        } else if (headerBar) {
+          const contHeader = headerBar.cloneNode(true);
+          const firstSpan = contHeader.querySelector('span');
+          if (firstSpan) firstSpan.textContent = `${firstSpan.textContent} (تابع)`;
+          part.appendChild(contHeader);
+        }
+
+        const wrap = document.createElement('div');
+        wrap.className = 'overflow-x-auto';
+        const tbl = document.createElement('table');
+        tbl.className = 'w-full text-right';
+        if (thead) tbl.appendChild(thead.cloneNode(true));
+        const tbody = document.createElement('tbody');
+        rows.slice(i, i + maxRowsPerChunk).forEach(r => tbody.appendChild(r.cloneNode(true)));
+        tbl.appendChild(tbody);
+        wrap.appendChild(tbl);
+        part.appendChild(wrap);
+        chunks.push(part);
+      }
+      return chunks;
+    }
+
+    async function buildPaginatedPdfBlob(rootEl, titleLabel, subtitleLabel, maxRowsPerChunk = 16) {
+      const rawBlocks = Array.from(rootEl.querySelectorAll('[data-pdf-block]'));
+      const blocks = [];
+      rawBlocks.forEach(blk => {
+        if (blk.hasAttribute('data-pdf-table')) {
+          splitTableSectionIntoChunks(blk, maxRowsPerChunk).forEach(ch => blocks.push(ch));
+        } else {
+          blocks.push(blk.cloneNode(true));
+        }
+      });
+
+      const staging = document.createElement('div');
+      staging.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;background:#fff;z-index:-1;';
+      document.body.appendChild(staging);
+
+      try {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
+        const marginMm = 6;
+        const usableW = pageW - marginMm * 2;
+        const usableH = pageH - marginMm * 2;
+
+        const pages = [];
+        let current = createPdfPageShell(1, '', titleLabel, subtitleLabel);
+        staging.appendChild(current.page);
+
+        const maxBodyPx = 980;
+        let currentHeightPx = 0;
+
+        for (const blk of blocks) {
+          current.body.appendChild(blk);
+          await new Promise(r => requestAnimationFrame(r));
+          const blkH = blk.getBoundingClientRect().height;
+
+          if (current.body.children.length > 1 && (currentHeightPx + blkH) > maxBodyPx) {
+            current.body.removeChild(blk);
+            pages.push(current.page);
+
+            current = createPdfPageShell(pages.length + 1, '', titleLabel, subtitleLabel);
+            staging.appendChild(current.page);
+            current.body.appendChild(blk);
+            currentHeightPx = blkH;
+          } else {
+            currentHeightPx += blkH;
+          }
+        }
+        pages.push(current.page);
+
+        const totalPages = pages.length;
+        pages.forEach((p, idx) => {
+          const lbl = p.querySelector('[data-page-label]');
+          if (lbl) lbl.textContent = `صفحة ${idx + 1} من ${totalPages}`;
+        });
+
+        for (let i = 0; i < pages.length; i++) {
+          const canvas = await html2canvas(pages[i], {
+            scale: 2,
+            width: 794,
+            windowWidth: 794,
+            backgroundColor: '#ffffff',
+            useCORS: true
+          });
+
+          if (i > 0) pdf.addPage();
+          const imgData = canvas.toDataURL('image/jpeg', 0.94);
+          const ratioH = (canvas.height * usableW) / canvas.width;
+          if (ratioH <= usableH) {
+            pdf.addImage(imgData, 'JPEG', marginMm, marginMm, usableW, ratioH);
+          } else {
+            pdf.addImage(imgData, 'JPEG', marginMm, marginMm, usableW, usableH);
+          }
+        }
+
+        return pdf.output('blob');
+      } finally {
+        staging.remove();
+      }
+    }
+
     function buildCustomerStatementText(type, partyId) {
       const p = (db[type] || []).find(x => x.id === partyId);
       if (!p) return '';
@@ -624,16 +764,99 @@
       return lines.join('\n');
     }
 
-    function sendStatementWhatsApp(type, partyId) {
+    async function sendStatementPdfWhatsApp(type, partyId, btnEl = null) {
       const p = (db[type] || []).find(x => x.id === partyId);
       if (!p) return;
-      const phone = formatEgyptWhatsAppPhone(p.phone);
-      const text = encodeURIComponent(buildCustomerStatementText(type, partyId));
-      const url = phone
-        ? `https://wa.me/${phone}?text=${text}`
-        : `https://wa.me/?text=${text}`;
-      if (!phone) alert('رقم هاتف العميل غير مسجل أو غير واضح — هيفتح واتساب تختار العميل يدوياً.');
-      window.open(url, '_blank', 'noopener,noreferrer');
+
+      const origHTML = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري تجهيز PDF...'; }
+
+      try {
+        const txs = (db.partyTx || [])
+          .filter(x => x.partyType === type && x.partyId === partyId)
+          .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+        const openingTx = txs.find(x => x.kind === 'opening');
+        const openingBal = openingTx ? (Number(openingTx.amount) || 0) : 0;
+
+        const root = document.createElement('div');
+        root.innerHTML = `
+          <div data-pdf-block style="background:#09090b;color:#fff;padding:14px 16px;border-radius:12px;border:1px solid #d4af37;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:17px;font-weight:800;color:#f5d061;">شركة الماجيك لصناعة البلاستيك</div>
+              <div style="font-size:12px;color:#e4e4e7;margin-top:4px;">كشف حساب: <b>${p.name}</b>${p.phone ? ` — ${p.phone}` : ''}</div>
+            </div>
+            <div style="text-align:left;font-size:12px;">
+              <div>رصيد البداية: <b style="color:#38bdf8;">${fmt(openingBal)} ج.م</b></div>
+              <div>الرصيد الحالي: <b style="color:#f5d061;">${fmt(p.balance)} ج.م</b></div>
+            </div>
+          </div>
+          <div data-pdf-block data-pdf-table style="border:1px solid #d4af37;border-radius:10px;overflow:hidden;font-size:11px;">
+            <div style="background:#18181b;color:#f5d061;padding:8px 12px;font-weight:700;">تفاصيل الحركات والفواتير</div>
+            <table style="width:100%;border-collapse:collapse;text-align:right;">
+              <thead>
+                <tr style="background:#f4f4f5;">
+                  <th style="padding:7px;border:1px solid #e4e4e7;">التاريخ</th>
+                  <th style="padding:7px;border:1px solid #e4e4e7;">النوع</th>
+                  <th style="padding:7px;border:1px solid #e4e4e7;">المحفظة</th>
+                  <th style="padding:7px;border:1px solid #e4e4e7;">المبلغ</th>
+                  <th style="padding:7px;border:1px solid #e4e4e7;">البيان والتفاصيل</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${txs.map(x => {
+                  const inv = x.invoiceId ? (db.invoices || []).find(i => i.id === x.invoiceId) : null;
+                  const itemsDetail = inv && (inv.items || []).length
+                    ? `<div style="font-size:10px;color:#52525b;margin-top:2px;">${inv.items.map(it => `${it.name} (${fmtQty(it.qty)} × ${fmt(it.price)})`).join(' • ')}</div>`
+                    : '';
+                  return `<tr>
+                    <td style="padding:7px;border:1px solid #e4e4e7;white-space:nowrap;">${x.date}</td>
+                    <td style="padding:7px;border:1px solid #e4e4e7;font-weight:700;white-space:nowrap;">${partyKindLabel(type, x.kind)}</td>
+                    <td style="padding:7px;border:1px solid #e4e4e7;white-space:nowrap;">${x.kind === 'opening' ? '-' : walletShort(x.wallet || 'cash')}</td>
+                    <td style="padding:7px;border:1px solid #e4e4e7;font-weight:700;white-space:nowrap;">${fmt(x.amount)} ج.م</td>
+                    <td style="padding:7px;border:1px solid #e4e4e7;">${x.note || '-'}${itemsDetail}</td>
+                  </tr>`;
+                }).join('') || `<tr><td colspan="5" style="padding:14px;text-align:center;color:#71717a;">لا توجد حركات مسجلة</td></tr>`}
+              </tbody>
+            </table>
+          </div>`;
+
+        const pdfBlob = await buildPaginatedPdfBlob(
+          root,
+          `كشف حساب — ${p.name}`,
+          `الرصيد الحالي: ${fmt(p.balance)} ج.م`,
+          18
+        );
+        const fileName = `كشف_حساب_${p.name.replace(/\s+/g, '_')}_${todayISO()}.pdf`;
+        const file = new File([pdfBlob], fileName, { type: 'application/pdf' });
+        const caption = buildCustomerStatementText(type, partyId);
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ title: fileName, text: caption, files: [file] });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+
+        const url = URL.createObjectURL(pdfBlob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+        const phone = formatEgyptWhatsAppPhone(p.phone);
+        const waUrl = phone
+          ? `https://wa.me/${phone}?text=${encodeURIComponent(caption)}`
+          : `https://wa.me/?text=${encodeURIComponent(caption)}`;
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+        alert('تم تحميل كشف الحساب PDF على جهازك وفتح واتساب — أرفق ملف PDF وأرسله.');
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHTML; }
+      }
     }
 
     // ==================== USERS ====================
@@ -1094,7 +1317,7 @@
             </table>
           </div>
           <div class="no-print flex flex-wrap justify-end gap-2">
-            <button onclick="sendStatementWhatsApp('${type}','${partyId}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"><i class="fa-brands fa-whatsapp ml-1"></i> إرسال واتساب</button>
+            <button onclick="sendStatementPdfWhatsApp('${type}','${partyId}', this)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"><i class="fa-brands fa-whatsapp ml-1"></i> إرسال كشف الحساب PDF واتساب</button>
             <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-zinc-950 text-amber-400 font-bold text-xs"><i class="fa-solid fa-print ml-1"></i> طباعة كشف الحساب</button>
           </div>
         </div>`, 'max-w-3xl');
@@ -1321,16 +1544,27 @@
       }).join('');
     }
 
-    function getInvoiceCustomerBalance(inv) {
-      if (!inv || !inv.customerId || inv.customerId === 'cash_sale') return 0;
+    function getInvoiceBalanceSnapshot(inv) {
+      if (!inv || !inv.customerId || inv.customerId === 'cash_sale') {
+        return { prevBal: 0, currentBal: 0 };
+      }
       const c = (db.customers || []).find(x => x.id === inv.customerId);
-      return c ? (Number(c.balance) || 0) : (Number(inv.customerBalanceAfter) || 0);
+      const currentBal = c ? (Number(c.balance) || 0) : (Number(inv.customerBalanceAfter) || 0);
+      let prevBal;
+      if (typeof inv.customerBalanceBefore === 'number') {
+        prevBal = inv.customerBalanceBefore;
+      } else if (typeof inv.customerBalanceAfter === 'number') {
+        prevBal = Math.max(0, Number(inv.customerBalanceAfter) - (Number(inv.remaining) || 0));
+      } else {
+        prevBal = Math.max(0, currentBal - (Number(inv.remaining) || 0));
+      }
+      return { prevBal, currentBal };
     }
 
     function openInvoiceViewModal(invId) {
       const inv = (db.invoices || []).find(x => x.id === invId);
       if (!inv) return;
-      const custBal = getInvoiceCustomerBalance(inv);
+      const { prevBal, currentBal } = getInvoiceBalanceSnapshot(inv);
       const custObj = inv.customerId && inv.customerId !== 'cash_sale' ? (db.customers || []).find(x => x.id === inv.customerId) : null;
 
       openModal(`فاتورة مبيعات #${inv.number}`, `
@@ -1358,11 +1592,12 @@
                 </tbody>
               </table>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center bg-zinc-50 p-3 rounded-xl border">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center bg-zinc-50 p-3 rounded-xl border">
               <div><div class="text-zinc-500">الإجمالي</div><div class="font-extrabold text-zinc-900 text-sm">${fmt(inv.total)} ج.م</div></div>
               <div><div class="text-zinc-500">المدفوع</div><div class="font-extrabold text-emerald-700 text-sm">${fmt(inv.paid)} ج.م</div></div>
               <div><div class="text-zinc-500">المتبقي</div><div class="font-extrabold text-rose-600 text-sm">${fmt(inv.remaining)} ج.م</div></div>
-              <div class="bg-zinc-950 text-white rounded-lg p-1.5"><div class="text-amber-300 text-[10px]">رصيد العميل الحالي</div><div class="font-extrabold text-amber-400 text-sm">${inv.customerId === 'cash_sale' ? 'نقدي' : fmt(custBal) + ' ج.م'}</div></div>
+              <div class="bg-amber-50 border border-amber-300 rounded-lg p-1.5"><div class="text-amber-900 text-[10px]">الحساب القديم</div><div class="font-extrabold text-amber-950 text-sm">${inv.customerId === 'cash_sale' ? 'نقدي' : fmt(prevBal) + ' ج.م'}</div></div>
+              <div class="bg-zinc-950 text-white rounded-lg p-1.5"><div class="text-amber-300 text-[10px]">الرصيد الحالي</div><div class="font-extrabold text-amber-400 text-sm">${inv.customerId === 'cash_sale' ? 'نقدي' : fmt(currentBal) + ' ج.م'}</div></div>
             </div>
           </div>
           <div class="no-print flex flex-wrap justify-end gap-2">
@@ -1373,11 +1608,11 @@
     }
 
     async function renderInvoiceImageDataUrl(inv) {
-      const custBal = getInvoiceCustomerBalance(inv);
+      const { prevBal, currentBal } = getInvoiceBalanceSnapshot(inv);
       const custObj = inv.customerId && inv.customerId !== 'cash_sale' ? (db.customers || []).find(x => x.id === inv.customerId) : null;
 
       const host = document.createElement('div');
-      host.style.cssText = 'position:fixed;left:-9999px;top:0;width:720px;background:#ffffff;padding:20px;direction:rtl;z-index:-1;';
+      host.style.cssText = 'position:fixed;left:-9999px;top:0;width:760px;background:#ffffff;padding:20px;direction:rtl;z-index:-1;';
       host.innerHTML = `
         <div style="border:2px solid #d4af37;border-radius:16px;padding:18px;background:#fff;font-family:'Cairo',sans-serif;">
           <div style="background:#09090b;color:#fff;padding:14px 16px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
@@ -1413,11 +1648,12 @@
               `).join('')}
             </tbody>
           </table>
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:12px;">
-            <div style="background:#f4f4f5;padding:10px;border-radius:10px;"><div style="color:#71717a;">الإجمالي</div><div style="font-weight:800;font-size:14px;">${fmt(inv.total)} ج.م</div></div>
-            <div style="background:#ecfdf5;padding:10px;border-radius:10px;"><div style="color:#047857;">المدفوع</div><div style="font-weight:800;font-size:14px;color:#047857;">${fmt(inv.paid)} ج.م</div></div>
-            <div style="background:#fff1f2;padding:10px;border-radius:10px;"><div style="color:#be123c;">المتبقي</div><div style="font-weight:800;font-size:14px;color:#be123c;">${fmt(inv.remaining)} ج.م</div></div>
-            <div style="background:#09090b;color:#fff;padding:10px;border-radius:10px;"><div style="color:#f5d061;font-size:11px;">رصيد العميل الحالي</div><div style="font-weight:800;font-size:14px;color:#f5d061;">${inv.customerId === 'cash_sale' ? 'نقدي' : fmt(custBal) + ' ج.م'}</div></div>
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px;text-align:center;font-size:11px;">
+            <div style="background:#f4f4f5;padding:9px;border-radius:10px;"><div style="color:#71717a;">الإجمالي</div><div style="font-weight:800;font-size:13px;">${fmt(inv.total)} ج.م</div></div>
+            <div style="background:#ecfdf5;padding:9px;border-radius:10px;"><div style="color:#047857;">المدفوع</div><div style="font-weight:800;font-size:13px;color:#047857;">${fmt(inv.paid)} ج.م</div></div>
+            <div style="background:#fff1f2;padding:9px;border-radius:10px;"><div style="color:#be123c;">المتبقي</div><div style="font-weight:800;font-size:13px;color:#be123c;">${fmt(inv.remaining)} ج.م</div></div>
+            <div style="background:#fef3c7;border:1px solid #f59e0b;padding:9px;border-radius:10px;"><div style="color:#92400e;">الحساب القديم</div><div style="font-weight:800;font-size:13px;color:#78350f;">${inv.customerId === 'cash_sale' ? 'نقدي' : fmt(prevBal) + ' ج.م'}</div></div>
+            <div style="background:#09090b;color:#fff;padding:9px;border-radius:10px;"><div style="color:#f5d061;">الرصيد الحالي</div><div style="font-weight:800;font-size:13px;color:#f5d061;">${inv.customerId === 'cash_sale' ? 'نقدي' : fmt(currentBal) + ' ج.م'}</div></div>
           </div>
         </div>`;
       document.body.appendChild(host);
@@ -1440,13 +1676,13 @@
         const { dataUrl, blob } = await renderInvoiceImageDataUrl(inv);
         const fileName = `فاتورة_${inv.number}_${inv.customerName.replace(/\s+/g, '_')}.png`;
         const custObj = inv.customerId && inv.customerId !== 'cash_sale' ? (db.customers || []).find(x => x.id === inv.customerId) : null;
-        const custBal = getInvoiceCustomerBalance(inv);
+        const { prevBal, currentBal } = getInvoiceBalanceSnapshot(inv);
         const phone = formatEgyptWhatsAppPhone(custObj?.phone);
         const caption = [
           `*فاتورة #${inv.number} — شركة الماجيك لصناعة البلاستيك*`,
           `العميل: *${inv.customerName}*`,
           `الإجمالي: *${fmt(inv.total)} ج.م* | المدفوع: *${fmt(inv.paid)} ج.م* | المتبقي: *${fmt(inv.remaining)} ج.م*`,
-          inv.customerId === 'cash_sale' ? '' : `رصيد العميل الحالي: *${fmt(custBal)} ج.م*`
+          inv.customerId === 'cash_sale' ? '' : `الحساب القديم: *${fmt(prevBal)} ج.م* | الرصيد الحالي: *${fmt(currentBal)} ج.م*`
         ].filter(Boolean).join('\n');
 
         const file = blob ? new File([blob], fileName, { type: 'image/png' }) : null;
@@ -1495,7 +1731,7 @@
       const curBal = Number(c?.balance) || 0;
       const nextBal = curBal + rem;
       box.innerHTML = `
-        <span>الرصيد الحالي في حساب العميل: <b class="text-amber-400">${fmt(curBal)} ج.م</b></span>
+        <span>الحساب القديم: <b class="text-amber-400">${fmt(curBal)} ج.م</b></span>
         <span>متبقي الفاتورة: <b class="text-rose-400">${fmt(rem)} ج.م</b></span>
         <span>الرصيد المتوقع بعد الفاتورة: <b class="text-emerald-400">${fmt(nextBal)} ج.م</b></span>`;
     }
@@ -1554,13 +1790,15 @@
       const invNum = 1001 + db.invoices.length;
       const invId = uid();
       const rem = Math.max(0, total - paid);
+      let customerBalanceBefore = 0;
       let customerBalanceAfter = 0;
 
       if (custId !== 'cash_sale') {
         const c = db.customers.find(x => x.id === custId);
         if (c) {
           custName = c.name;
-          if (rem > 0) c.balance = (Number(c.balance) || 0) + rem;
+          customerBalanceBefore = Number(c.balance) || 0;
+          if (rem > 0) c.balance = customerBalanceBefore + rem;
           customerBalanceAfter = Number(c.balance) || 0;
           const itemsSummary = tempInvoiceItems.map(it => `${it.name} (${fmtQty(it.qty)}×${fmt(it.price)})`).join('، ');
           if (!db.partyTx) db.partyTx = [];
@@ -1582,7 +1820,7 @@
       tempInvoiceItems.forEach(it => { const p = db.inventory.find(x => x.id === it.prodId); if (p) p.qty = Math.max(0, Number(p.qty) - it.qty); });
       let treasuryId = null;
       if (paid > 0) { treasuryId = uid(); db.treasury.push({ id: treasuryId, date, wallet, type: 'in', amount: paid, note: `فاتورة مبيعات #${invNum} - ${custName}` }); }
-      const newInvoice = { id: invId, number: invNum, date, customerId: custId, customerName: custName, customerBalanceAfter, items: [...tempInvoiceItems], total, paid, remaining: Math.max(0, total - paid), wallet, treasuryId };
+      const newInvoice = { id: invId, number: invNum, date, customerId: custId, customerName: custName, customerBalanceBefore, customerBalanceAfter, items: [...tempInvoiceItems], total, paid, remaining: Math.max(0, total - paid), wallet, treasuryId };
       db.invoices.push(newInvoice);
       saveDB(); closeModal();
       openInvoiceViewModal(invId);
@@ -1724,6 +1962,18 @@
       return Number(item.stockPrice) || 0;
     }
 
+    function computeNetPosition(totals) {
+      const assets =
+        (totals.custTotal || 0) +
+        (totals.mfgTotal || 0) +
+        (totals.partTotal || 0) +
+        (totals.invTotal || 0) +
+        (totals.matTotal || 0) +
+        (totals.totalTreasury || 0);
+      const liabilities = totals.suppTotal || 0;
+      return { assets, liabilities, net: assets - liabilities };
+    }
+
     function renderAudit() {
       const container = document.getElementById('audit-content');
       if (!container) return;
@@ -1748,7 +1998,9 @@
 
       const { cashIn, cashOut, cashNet, vfIn, vfOut, vfNet, etIn, etOut, etNet } = getTreasuryTotals();
       const totalTreasury = cashNet + vfNet + etNet;
-      const netPositionEnd = (custTotal + mfgTotal + partTotal + invTotal + matTotal + totalTreasury) - suppTotal;
+
+      const endPos = computeNetPosition({ custTotal, mfgTotal, partTotal, invTotal, matTotal, totalTreasury, suppTotal });
+      const netPositionEnd = endPos.net;
 
       const salesInPeriod = (db.invoices || []).filter(i => inRange(i.date));
       const purchasesInPeriod = (db.purchases || []).filter(p => inRange(p.date));
@@ -1807,14 +2059,9 @@
 
       const periodIn = treasuryPeriodTx.filter(t => t.type === 'in').reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const periodOut = treasuryPeriodTx.filter(t => t.type === 'out').reduce((s, t) => s + (Number(t.amount) || 0), 0);
-      const periodSalesRem = salesInPeriod.reduce((s, i) => s + (Number(i.remaining) || 0), 0);
-      const periodPurRem = purchasesInPeriod.reduce((s, p) => s + (Number(p.remaining) || 0), 0);
-      const debitPartyChange = (db.partyTx || []).filter(t => inRange(t.date) && (t.partyType === 'customers' || t.partyType === 'partners')).reduce((s, t) => s + (t.kind === 'debt' || t.kind === 'invoice' ? Number(t.amount) || 0 : -(Number(t.amount) || 0)), 0);
-      const mfgChange = (db.partyTx || []).filter(t => inRange(t.date) && t.partyType === 'manufacturing').reduce((s, t) => s + (t.kind === 'in' ? Number(t.amount) || 0 : -(Number(t.amount) || 0)), 0);
-      const suppChange = (db.partyTx || []).filter(t => inRange(t.date) && t.partyType === 'suppliers').reduce((s, t) => s + (t.kind === 'debt' ? Number(t.amount) || 0 : -(Number(t.amount) || 0)), 0);
+      const netTreasuryPeriod = periodIn - periodOut;
 
-      const netChange = (periodIn - periodOut) + (debitPartyChange + mfgChange + periodSalesRem) - (suppChange + periodPurRem);
-      const netPositionStart = from ? (netPositionEnd - netChange) : 0;
+      const netPositionStart = (from || to) ? (netPositionEnd - netTreasuryPeriod) : netPositionEnd;
       const diff = netPositionEnd - netPositionStart;
       const diffColor = diff > 0 ? 'text-emerald-400' : (diff < 0 ? 'text-rose-400' : 'text-amber-300');
       const diffSign = diff > 0 ? '+' : '';
@@ -1898,8 +2145,8 @@
 
           <div data-pdf-block class="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
             <div class="bg-zinc-50 rounded-2xl p-5 border-2 border-zinc-200"><p class="text-xs text-zinc-500 font-bold">صافي المركز المالي (بداية المدة)</p><p class="text-2xl font-extrabold text-zinc-900 mt-2">${fmt(netPositionStart)} ج.م</p></div>
-            <div class="bg-zinc-50 rounded-2xl p-5 border-2 border-amber-500/40"><p class="text-xs text-amber-900 font-bold">صافي المركز المالي (نهاية المدة)</p><p class="text-2xl font-extrabold text-zinc-900 mt-2">${fmt(netPositionEnd)} ج.م</p></div>
-            <div class="black-gold-card text-white rounded-2xl p-5"><p class="text-xs text-amber-300 font-bold">الفرق بين البداية والنهاية</p><p class="text-2xl font-extrabold mt-2 ${diffColor}">${diffSign}${fmt(diff)} ج.م</p></div>
+            <div class="bg-zinc-50 rounded-2xl p-5 border-2 border-amber-500/40"><p class="text-xs text-amber-900 font-bold">صافي المركز المالي (نهاية المدة)</p><p class="text-2xl font-extrabold text-zinc-900 mt-2">${fmt(netPositionEnd)} ج.م</p><p class="text-[11px] text-zinc-500 mt-1">أصول: ${fmt(endPos.assets)} − التزامات: ${fmt(endPos.liabilities)}</p></div>
+            <div class="black-gold-card text-white rounded-2xl p-5"><p class="text-xs text-amber-300 font-bold">صافي حركة الخزينة بالفترة</p><p class="text-2xl font-extrabold mt-2 ${diffColor}">${diffSign}${fmt(diff)} ج.م</p></div>
           </div>
 
           <div data-pdf-block class="grid grid-cols-2 md:grid-cols-5 gap-3 text-center text-xs">
@@ -1999,65 +2246,6 @@
         </div>`;
     }
 
-    function createPdfPageShell(pageNum, totalPagesPlaceholder, periodLabel) {
-      const page = document.createElement('div');
-      page.className = 'pdf-page-block';
-      page.style.cssText = 'width:794px;min-height:1123px;background:#ffffff;padding:18px 20px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;direction:rtl;';
-
-      const topBar = document.createElement('div');
-      topBar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #d4af37;padding-bottom:8px;margin-bottom:12px;font-size:11px;color:#3f3f46;';
-      topBar.innerHTML = `<span style="font-weight:800;color:#18181b;">شركة الماجيك لصناعة البلاستيك — الجرد الشامل</span><span>${periodLabel}</span>`;
-
-      const body = document.createElement('div');
-      body.className = 'pdf-page-body';
-      body.style.cssText = 'flex:1;display:flex;flex-direction:column;gap:12px;';
-
-      const footer = document.createElement('div');
-      footer.className = 'pdf-page-footer';
-      footer.style.cssText = 'display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e4e4e7;padding-top:8px;margin-top:12px;font-size:10px;color:#71717a;';
-      footer.innerHTML = `<span>تاريخ التصدير: ${todayISO()}</span><span data-page-label>صفحة ${pageNum} ${totalPagesPlaceholder}</span>`;
-
-      page.appendChild(topBar);
-      page.appendChild(body);
-      page.appendChild(footer);
-      return { page, body };
-    }
-
-    function splitTableSectionIntoChunks(sectionEl, maxRowsPerChunk = 16) {
-      const rows = Array.from(sectionEl.querySelectorAll('tbody > tr'));
-      if (rows.length <= maxRowsPerChunk) return [sectionEl.cloneNode(true)];
-
-      const headerBar = sectionEl.firstElementChild ? sectionEl.firstElementChild.cloneNode(true) : null;
-      const thead = sectionEl.querySelector('thead') ? sectionEl.querySelector('thead').cloneNode(true) : null;
-      const chunks = [];
-
-      for (let i = 0; i < rows.length; i += maxRowsPerChunk) {
-        const part = document.createElement('div');
-        part.className = sectionEl.className;
-        if (i === 0 && headerBar) {
-          part.appendChild(headerBar.cloneNode(true));
-        } else if (headerBar) {
-          const contHeader = headerBar.cloneNode(true);
-          const firstSpan = contHeader.querySelector('span');
-          if (firstSpan) firstSpan.textContent = `${firstSpan.textContent} (تابع)`;
-          part.appendChild(contHeader);
-        }
-
-        const wrap = document.createElement('div');
-        wrap.className = 'overflow-x-auto';
-        const tbl = document.createElement('table');
-        tbl.className = 'w-full text-right';
-        if (thead) tbl.appendChild(thead.cloneNode(true));
-        const tbody = document.createElement('tbody');
-        rows.slice(i, i + maxRowsPerChunk).forEach(r => tbody.appendChild(r.cloneNode(true)));
-        tbl.appendChild(tbody);
-        wrap.appendChild(tbl);
-        part.appendChild(wrap);
-        chunks.push(part);
-      }
-      return chunks;
-    }
-
     async function sendAuditPdfWhatsApp(btnEl) {
       const root = document.getElementById('audit-report-root') || document.getElementById('audit-content');
       if (!root) return;
@@ -2068,84 +2256,36 @@
         btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري تنسيق PDF...';
       }
 
-      const periodLabel = root.dataset?.periodLabel || 'الجرد الشامل';
-      const rawBlocks = Array.from(root.querySelectorAll('[data-pdf-block]'));
-      const blocks = [];
-      rawBlocks.forEach(blk => {
-        if (blk.hasAttribute('data-pdf-table')) {
-          splitTableSectionIntoChunks(blk, 15).forEach(ch => blocks.push(ch));
-        } else {
-          blocks.push(blk.cloneNode(true));
-        }
-      });
-
-      const staging = document.createElement('div');
-      staging.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;background:#fff;z-index:-1;';
-      document.body.appendChild(staging);
-
       try {
-        const { jsPDF } = window.jspdf;
-        const pdf = new jsPDF('p', 'mm', 'a4');
-        const pageW = pdf.internal.pageSize.getWidth();
-        const pageH = pdf.internal.pageSize.getHeight();
-        const marginMm = 6;
-        const usableW = pageW - marginMm * 2;
-        const usableH = pageH - marginMm * 2;
+        const periodLabel = root.dataset?.periodLabel || 'الجرد الشامل';
+        const pdfBlob = await buildPaginatedPdfBlob(
+          root,
+          'شركة الماجيك لصناعة البلاستيك — الجرد الشامل',
+          periodLabel,
+          15
+        );
+        const fileName = `الجرد_الشامل_${todayISO()}.pdf`;
+        const file = new File([pdfBlob], fileName, { type: 'application/pdf' });
 
-        const pages = [];
-        let current = createPdfPageShell(1, '', periodLabel);
-        staging.appendChild(current.page);
-
-        const maxBodyPx = 980;
-        let currentHeightPx = 0;
-
-        for (const blk of blocks) {
-          current.body.appendChild(blk);
-          await new Promise(r => requestAnimationFrame(r));
-          const blkH = blk.getBoundingClientRect().height;
-
-          if (current.body.children.length > 1 && (currentHeightPx + blkH) > maxBodyPx) {
-            current.body.removeChild(blk);
-            pages.push(current.page);
-
-            current = createPdfPageShell(pages.length + 1, '', periodLabel);
-            staging.appendChild(current.page);
-            current.body.appendChild(blk);
-            currentHeightPx = blkH;
-          } else {
-            currentHeightPx += blkH;
-          }
-        }
-        pages.push(current.page);
-
-        const totalPages = pages.length;
-        pages.forEach((p, idx) => {
-          const lbl = p.querySelector('[data-page-label]');
-          if (lbl) lbl.textContent = `صفحة ${idx + 1} من ${totalPages}`;
-        });
-
-        for (let i = 0; i < pages.length; i++) {
-          const canvas = await html2canvas(pages[i], {
-            scale: 2,
-            width: 794,
-            windowWidth: 794,
-            backgroundColor: '#ffffff',
-            useCORS: true
-          });
-
-          if (i > 0) pdf.addPage();
-          const imgData = canvas.toDataURL('image/jpeg', 0.94);
-          const ratioH = (canvas.height * usableW) / canvas.width;
-          if (ratioH <= usableH) {
-            pdf.addImage(imgData, 'JPEG', marginMm, marginMm, usableW, ratioH);
-          } else {
-            pdf.addImage(imgData, 'JPEG', marginMm, marginMm, usableW, usableH);
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ title: fileName, text: `تقرير ${periodLabel}`, files: [file] });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
           }
         }
 
-        pdf.save(`الجرد_الشامل_${todayISO()}.pdf`);
+        const url = URL.createObjectURL(pdfBlob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        window.open(`https://wa.me/?text=${encodeURIComponent(`تقرير ${periodLabel} — شركة الماجيك لصناعة البلاستيك`)}`, '_blank', 'noopener,noreferrer');
       } finally {
-        staging.remove();
         if (btnEl) {
           btnEl.disabled = false;
           btnEl.innerHTML = origHTML;
