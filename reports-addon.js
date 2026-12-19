@@ -411,6 +411,53 @@
   window.renderStock('inventory');
   window.renderStock('materials');
 
+  // ---------- صافي المركز المالي في أي تاريخ (للجرد وصافي الربح) ----------
+  // بيتحسب بالرجوع من الأرصدة الحالية: نعكس كل حركة تاريخها >= التاريخ المطلوب
+  function nextDay(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+  }
+  function partyBalAtStartOf(type, party, D) {
+    let bal = N(party.balance);
+    (db.partyTx || []).forEach((t) => {
+      if (t.partyType !== type || t.partyId !== party.id || (t.date || '') < D) return;
+      if (t.kind === 'payment' || t.kind === 'return') bal += N(t.amount);
+      else if (t.kind === 'debt') bal -= N(t.amount);
+    });
+    if (type === 'customers') (db.invoices || []).forEach((inv) => { if (inv.customerId === party.id && (inv.date || '') >= D) bal -= N(inv.remaining); });
+    if (type === 'suppliers') (db.purchases || []).forEach((p) => { if (p.supplierId === party.id && (p.date || '') >= D) bal -= N(p.remaining); });
+    return bal;
+  }
+  function stockValueAtStartOf(stockType, D) {
+    return (db[stockType] || []).reduce((sum, it) => {
+      const after = getItemMovements(stockType, it.id).filter((m) => (m.date || '') >= D).reduce((x, m) => x + m.inQ - m.outQ, 0);
+      return sum + (N(it.qty) - after) * N(it.price);
+    }, 0);
+  }
+  function positionAtStartOf(D) {
+    const treasury = (db.treasury || []).filter((t) => (t.date || '') < D).reduce((s, t) => s + (t.type === 'in' ? 1 : -1) * N(t.amount), 0);
+    const customers = (db.customers || []).reduce((s, c) => s + partyBalAtStartOf('customers', c, D), 0);
+    const partners = (db.partners || []).reduce((s, c) => s + partyBalAtStartOf('partners', c, D), 0);
+    const suppliers = (db.suppliers || []).reduce((s, c) => s + partyBalAtStartOf('suppliers', c, D), 0);
+    const mfg = (db.manufacturing || []).reduce((s, c) => {
+      const led = computePartyLedgerWithBalance('manufacturing', c.id, { dateFrom: D });
+      return s + (led.hasLedgerTxs ? led.prePeriodBal : N(c.balance));
+    }, 0);
+    const inventory = stockValueAtStartOf('inventory', D);
+    const materials = stockValueAtStartOf('materials', D);
+    const assets = treasury + customers + mfg + partners + inventory + materials;
+    return { treasury: r2(treasury), customers: r2(customers), mfg: r2(mfg), partners: r2(partners), suppliers: r2(suppliers), inventory: r2(inventory), materials: r2(materials), assets: r2(assets), net: r2(assets - suppliers) };
+  }
+  const origComputeAuditData = window.computeAuditData;
+  window.computeAuditData = function () {
+    const d = origComputeAuditData();
+    d.hasFrom = !!d.from;
+    d.openingNet = d.from ? positionAtStartOf(d.from).net : AUDIT_OPENING_NET_POSITION;
+    d.closingNet = d.to ? positionAtStartOf(nextDay(d.to)).net : d.netPosition;
+    d.netProfit = r2(d.closingNet - d.openingNet);
+    return d;
+  };
+
   // الأزرار الجديدة
   const firstBtn = document.querySelector('#sec-reports .rep-btn');
   if (firstBtn && !document.querySelector('[data-rep="daily"]')) {
