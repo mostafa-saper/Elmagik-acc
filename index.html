@@ -16,7 +16,6 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <style>
     * { font-family: 'Cairo', sans-serif; }
     body { background-color: #f4f3ef; color: #18181b; }
@@ -47,20 +46,6 @@
   </style>
 </head>
 <body class="text-zinc-900">
-
-  <!-- CLOUD LOGIN (Firebase Auth) -->
-  <div id="cloud-login" class="no-print fixed inset-0 z-[120] bg-black flex items-center justify-center p-4">
-    <div class="w-full max-w-md black-gold-card rounded-3xl p-8 text-center shadow-2xl border-2 border-amber-500/50">
-      <h2 class="text-xl font-extrabold gold-text mb-1">شركة الماجيك لصناعة البلاستيك</h2>
-      <p class="text-xs text-zinc-400 mb-6">تسجيل الدخول للسحابة — مرة واحدة على كل جهاز</p>
-      <form onsubmit="cloudSignIn(event)" class="space-y-4">
-        <input type="password" id="cloud-password-input" autocomplete="current-password" placeholder="كلمة مرور السحابة..."
-               class="w-full px-4 py-3 text-center tracking-widest text-lg bg-zinc-900 border border-amber-500/40 rounded-xl text-amber-300 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
-        <p id="cloud-login-error" class="text-xs text-rose-400 font-bold hidden"></p>
-        <button type="submit" class="w-full py-3 rounded-xl btn-gold text-sm shadow-lg"><i class="fa-solid fa-cloud ml-1"></i> دخول</button>
-      </form>
-    </div>
-  </div>
 
   <!-- FULL-SCREEN LOCK OVERLAY -->
   <div id="lock-screen" class="no-print fixed inset-0 z-[100] bg-black/95 backdrop-blur-md flex items-center justify-center p-4">
@@ -133,7 +118,6 @@
         <button onclick="exportBackup()" class="admin-only w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/20 text-xs font-semibold text-emerald-400 transition"><i class="fa-solid fa-download"></i> تصدير نسخة احتياطية</button>
         <button onclick="triggerImportBackup()" class="admin-only w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-sky-500/20 text-xs font-semibold text-sky-400 transition"><i class="fa-solid fa-upload"></i> استيراد نسخة احتياطية</button>
         <input type="file" id="import-backup-input" accept=".json" onchange="importBackup(event)" class="hidden" />
-        <button onclick="cloudSignOut()" class="admin-only w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-500/30 text-xs font-semibold text-zinc-300 transition"><i class="fa-solid fa-right-from-bracket"></i> خروج من السحابة</button>
         <button onclick="clearAllData()" class="admin-only w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 border border-rose-500/30 text-xs font-semibold text-rose-400 transition"><i class="fa-solid fa-trash-can"></i> مسح جميع البيانات</button>
       </div>
     </aside>
@@ -484,11 +468,7 @@
 
     firebase.initializeApp(firebaseConfig);
     const firestore = firebase.firestore();
-    const auth = firebase.auth();
     const CLOUD_DOC_REF = firestore.collection('magic_data').doc('main_db');
-    // الحساب الواحد للشركة في Firebase Authentication (تنشئه من لوحة Firebase) — كلمة مرورها هي «كلمة مرور السحابة»
-    const CLOUD_LOGIN_EMAIL = 'admin@almagic.app';
-    let cloudUnsub = null;
     const MASTER_PASSWORD = '225566';
     const STORAGE_KEY = 'magic_accounting_v5_ledger';
     const AUDIT_FROM_STORAGE_KEY = 'magic_audit_from_date';
@@ -670,7 +650,6 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
       refreshCurrentViews();
       if (!skipCloud) {
-        if (!auth.currentUser) { setSyncStatus('error', 'سجّل الدخول للسحابة أولاً'); return; }
         setSyncStatus('syncing', 'جاري المزامنة...');
         CLOUD_DOC_REF.set({ payload: JSON.stringify(db), updatedAt: Date.now() })
           .then(() => setSyncStatus('ok', 'متزامن مع السحابة'))
@@ -678,9 +657,7 @@
       }
     };
 
-    function startCloudSync() {
-    if (cloudUnsub) return;
-    cloudUnsub = CLOUD_DOC_REF.onSnapshot((doc) => {
+    CLOUD_DOC_REF.onSnapshot((doc) => {
       if (doc.exists && doc.data() && doc.data().payload) {
         try {
           db = { ...emptyDB(), ...JSON.parse(doc.data().payload) };
@@ -694,42 +671,7 @@
         isCloudLoaded = true;
         if (hasAnyData(db)) saveDB(false); else setSyncStatus('ok', 'متصل بالسحابة');
       }
-    }, () => setSyncStatus('error', 'غير متصل بالسحابة (تحقق من الدخول والصلاحيات)'));
-    }
-
-    auth.onAuthStateChanged((user) => {
-      const ov = document.getElementById('cloud-login');
-      if (user) {
-        ov.classList.add('hidden'); ov.classList.remove('flex');
-        startCloudSync();
-        setTimeout(() => document.getElementById('lock-password-input')?.focus(), 150);
-      } else {
-        if (cloudUnsub) { cloudUnsub(); cloudUnsub = null; }
-        ov.classList.remove('hidden'); ov.classList.add('flex');
-        setSyncStatus('error', 'غير مسجّل دخول للسحابة');
-        setTimeout(() => document.getElementById('cloud-password-input')?.focus(), 150);
-      }
-    });
-
-    function cloudSignIn(e) {
-      e.preventDefault();
-      const inp = document.getElementById('cloud-password-input');
-      const err = document.getElementById('cloud-login-error');
-      err.classList.add('hidden');
-      auth.signInWithEmailAndPassword(CLOUD_LOGIN_EMAIL, inp.value)
-        .then(() => { inp.value = ''; })
-        .catch((ex) => {
-          const bad = ['auth/wrong-password', 'auth/invalid-credential', 'auth/user-not-found', 'auth/invalid-login-credentials'].includes(ex.code);
-          err.textContent = bad ? 'كلمة مرور السحابة غير صحيحة!' : ('تعذّر الدخول: ' + (ex.code || ex.message));
-          err.classList.remove('hidden');
-          inp.value = ''; inp.focus();
-        });
-    }
-
-    function cloudSignOut() {
-      if (!requirePassword('الخروج من السحابة')) return;
-      auth.signOut();
-    }
+    }, () => setSyncStatus('error', 'غير متصل بالسحابة'));
 
     const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const fmt = (n) => (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -3450,7 +3392,7 @@
       if (!requirePassword('مسح جميع البيانات')) return;
       if (!confirm('تحذير: سيتم مسح جميع البيانات نهائياً من الجهاز والسحابة!')) return;
       db = emptyDB(); localStorage.removeItem(STORAGE_KEY);
-      if (auth.currentUser) CLOUD_DOC_REF.set({ payload: JSON.stringify(db), updatedAt: Date.now() });
+      CLOUD_DOC_REF.set({ payload: JSON.stringify(db), updatedAt: Date.now() });
       refreshCurrentViews(); alert('تم مسح جميع البيانات.');
     }
 
