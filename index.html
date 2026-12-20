@@ -2556,7 +2556,7 @@
       openModal(existing ? `تعديل فاتورة مبيعات #${existing.number}` : 'فاتورة مبيعات جديدة', `
         <form onsubmit="saveInvoice(event)" class="space-y-4">
           <div class="grid grid-cols-2 gap-3">
-            <select id="inv-customer" onchange="updateInvoiceCustomerBalanceBanner()" ${existing ? 'disabled' : ''} class="px-3 py-2 border rounded-xl text-sm"><option value="cash_sale">بيع نقدي سريع</option>${db.customers.map(c => `<option value="${c.id}" ${existing?.customerId === c.id ? 'selected' : ''}>${c.name} (${fmt(c.balance)} ج.م)</option>`).join('')}</select>
+            <select id="inv-customer" onchange="updateInvoiceCustomerBalanceBanner()" ${existing ? 'disabled' : ''} class="px-3 py-2 border rounded-xl text-sm"><option value="cash_sale">بيع نقدي سريع</option>${byBalDesc(db.customers).map(c => `<option value="${c.id}" ${existing?.customerId === c.id ? 'selected' : ''}>${c.name} (${fmt(c.balance)} ج.م)</option>`).join('')}</select>
             <input type="date" id="inv-date" value="${existing?.date || todayISO()}" class="px-3 py-2 border rounded-xl text-sm" />
           </div>
           <div id="inv-customer-balance-box" class="bg-zinc-950 text-white px-4 py-2.5 rounded-xl border border-amber-500/40 text-xs flex flex-wrap justify-between gap-2"></div>
@@ -2757,7 +2757,7 @@
     function openPurchaseModal() {
       if (!db.materials.length) { alert('أضف خامة أولاً.'); return; }
       tempPurchaseItems = [];
-      openModal('فاتورة مشتريات جديدة', `<form onsubmit="savePurchase(event)" class="space-y-4"><div class="grid grid-cols-2 gap-3"><select id="pur-supplier" class="px-3 py-2 border rounded-xl text-sm"><option value="cash_purchase">شراء نقدي سريع</option>${db.suppliers.map(s => `<option value="${s.id}">${s.name} (${fmt(s.balance)} ج.م)</option>`).join('')}</select><input type="date" id="pur-date" value="${todayISO()}" class="px-3 py-2 border rounded-xl text-sm" /></div><div class="grid grid-cols-12 gap-2"><select id="pur-mat" onchange="syncPurPrice()" class="col-span-6 px-2 py-2 border rounded-xl text-xs">${db.materials.map(m => `<option value="${m.id}" data-price="${m.price}">${m.name} (${fmt(m.qty)})</option>`).join('')}</select><input type="number" step="0.01" id="pur-qty" value="1" class="col-span-2 px-2 py-2 border rounded-xl text-xs" /><input type="number" step="0.01" id="pur-price" onfocus="this.value=''" value="${db.materials[0]?.price || 0}" class="col-span-2 px-2 py-2 border rounded-xl text-xs" /><button type="button" onclick="addPurItem()" class="col-span-2 btn-gold rounded-xl text-xs">إضافة</button></div><div id="pur-items-list" class="text-xs space-y-1"></div><div class="grid grid-cols-2 gap-3"><input type="number" step="0.01" id="pur-paid" value="0" placeholder="المدفوع" class="px-3 py-2 border rounded-xl text-sm" /><select id="pur-wallet" class="px-3 py-2 border rounded-xl text-sm"><option value="cash">كاش</option><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option></select></div><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm font-semibold">إلغاء</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ الفاتورة</button></div></form>`, 'max-w-2xl');
+      openModal('فاتورة مشتريات جديدة', `<form onsubmit="savePurchase(event)" class="space-y-4"><div class="grid grid-cols-2 gap-3"><select id="pur-supplier" class="px-3 py-2 border rounded-xl text-sm"><option value="cash_purchase">شراء نقدي سريع</option>${byBalDesc(db.suppliers).map(s => `<option value="${s.id}">${s.name} (${fmt(s.balance)} ج.م)</option>`).join('')}</select><input type="date" id="pur-date" value="${todayISO()}" class="px-3 py-2 border rounded-xl text-sm" /></div><div class="grid grid-cols-12 gap-2"><select id="pur-mat" onchange="syncPurPrice()" class="col-span-6 px-2 py-2 border rounded-xl text-xs">${db.materials.map(m => `<option value="${m.id}" data-price="${m.price}">${m.name} (${fmt(m.qty)})</option>`).join('')}</select><input type="number" step="0.01" id="pur-qty" value="1" class="col-span-2 px-2 py-2 border rounded-xl text-xs" /><input type="number" step="0.01" id="pur-price" onfocus="this.value=''" value="${db.materials[0]?.price || 0}" class="col-span-2 px-2 py-2 border rounded-xl text-xs" /><button type="button" onclick="addPurItem()" class="col-span-2 btn-gold rounded-xl text-xs">إضافة</button></div><div id="pur-items-list" class="text-xs space-y-1"></div><div class="grid grid-cols-2 gap-3"><input type="number" step="0.01" id="pur-paid" value="0" placeholder="المدفوع" class="px-3 py-2 border rounded-xl text-sm" /><select id="pur-wallet" class="px-3 py-2 border rounded-xl text-sm"><option value="cash">كاش</option><option value="vodafone">فودافون كاش</option><option value="etisalat">اتصالات كاش</option></select></div><div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm font-semibold">إلغاء</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm">حفظ الفاتورة</button></div></form>`, 'max-w-2xl');
     }
     function syncPurPrice() { const sel = document.getElementById('pur-mat'), opt = sel.options[sel.selectedIndex]; if (opt) document.getElementById('pur-price').value = opt.dataset.price || 0; }
     function addPurItem() { const qty = Number(document.getElementById('pur-qty').value) || 0, price = Number(document.getElementById('pur-price').value) || 0, mat = db.materials.find(m => m.id === document.getElementById('pur-mat').value); if (!mat || qty <= 0) return; tempPurchaseItems.push({ matId: mat.id, name: mat.name, qty, price, total: qty * price }); document.getElementById('pur-items-list').innerHTML = tempPurchaseItems.map((it, idx) => `<div class="flex justify-between"><span>${idx+1}. ${it.name}: ${fmtQty(it.qty)} × ${fmt(it.price)} = <b>${fmt(it.total)} ج.م</b></span><button type="button" onclick="removePurItem(${idx})" class="text-rose-600 text-xs">حذف</button></div>`).join(''); }
@@ -3153,6 +3153,7 @@
       };
     }
 
+    const byBalDesc = (arr) => [...(arr || [])].sort((a, b) => (Number(b.balance) || 0) - (Number(a.balance) || 0));
     function auditWalletBlocks(d) {
       const defs = [
         { w: 'cash', t: 'نقدياً (كاش)', net: d.tAll.cashNet },
@@ -3185,8 +3186,8 @@
       const d = computeAuditData();
       const periodLabel = (d.from || d.to) ? `من ${d.from || 'البداية'} إلى ${d.to || 'اليوم'}` : 'كل المدة';
 
-      const mfgRowsHtml = (db.manufacturing || []).map(c => {
-        const led = computePartyLedgerWithBalance('manufacturing', c.id);
+      const mfgRowsHtml = (db.manufacturing || []).map(c => ({ c, bal: computePartyLedgerWithBalance('manufacturing', c.id).closingBalance })).sort((a, b) => b.bal - a.bal).map(({ c, bal }) => {
+        const led = { closingBalance: bal };
         return `<tr><td class="p-2 border font-bold">${c.name}</td><td class="p-2 border font-extrabold">${fmt(led.closingBalance)} ج.م</td></tr>`;
       }).join('') || `<tr><td colspan="2" class="p-3 text-center text-zinc-400">لا يوجد عملاء مصنعية</td></tr>`;
 
@@ -3264,7 +3265,7 @@
 
         <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden text-xs">
           <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-extrabold flex justify-between"><span>تفاصيل الشركاء</span><span>${fmt(d.partBal)} ج.م</span></div>
-          <div class="overflow-x-auto"><table class="w-full text-right"><thead><tr class="bg-zinc-100"><th class="p-2 border">الاسم</th><th class="p-2 border">الرصيد</th></tr></thead><tbody>${(db.partners || []).map(p => `<tr><td class="p-2 border font-bold">${p.name}</td><td class="p-2 border font-bold">${fmt(p.balance)} ج.م</td></tr>`).join('') || `<tr><td colspan="2" class="p-3 text-center text-zinc-400">لا يوجد شركاء</td></tr>`}</tbody></table></div>
+          <div class="overflow-x-auto"><table class="w-full text-right"><thead><tr class="bg-zinc-100"><th class="p-2 border">الاسم</th><th class="p-2 border">الرصيد</th></tr></thead><tbody>${byBalDesc(db.partners).map(p => `<tr><td class="p-2 border font-bold">${p.name}</td><td class="p-2 border font-bold">${fmt(p.balance)} ج.م</td></tr>`).join('') || `<tr><td colspan="2" class="p-3 text-center text-zinc-400">لا يوجد شركاء</td></tr>`}</tbody></table></div>
         </div>
 
         <!-- المخزن والخامات -->
