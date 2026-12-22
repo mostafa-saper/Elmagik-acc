@@ -373,12 +373,64 @@
     renderReport('profit');
   };
 
+  // ---------- فحص أرقام الخزينة وصافي الربح ----------
+  function renderCheckReport() {
+    const el = document.getElementById('report-content');
+    const d = computeAuditData();
+    const wallets = ['cash', 'vodafone', 'etisalat'];
+    const bad = [];
+    (db.treasury || []).forEach((t) => {
+      const why = [];
+      if (!(Number(t.amount) > 0)) why.push(Number(t.amount) < 0 ? 'مبلغ بالسالب' : 'مبلغ صفر أو غير رقمي');
+      if (t.type !== 'in' && t.type !== 'out') why.push('نوع الحركة غير معروف');
+      if (!wallets.includes(t.wallet)) why.push('محفظة غير معروفة');
+      if (!t.date) why.push('بدون تاريخ');
+      if (why.length) bad.push({ t, why: why.join(' + ') });
+    });
+    const line = (label, val, cls) => `<tr><td class="p-2 border font-bold">${label}</td><td class="p-2 border font-extrabold ${cls || ''}" dir="ltr" style="text-align:right">${fmt(val)} ج.م</td></tr>`;
+    const badRows = bad.map(({ t, why }) => `<tr>
+      <td class="p-2 border whitespace-nowrap">${t.date || '-'}</td>
+      <td class="p-2 border">${typeof walletShort === 'function' ? walletShort(t.wallet) : t.wallet}</td>
+      <td class="p-2 border font-bold ${t.type === 'in' ? 'text-emerald-700' : 'text-rose-700'}">${t.type === 'in' ? 'وارد' : (t.type === 'out' ? 'منصرف' : t.type)}</td>
+      <td class="p-2 border font-extrabold text-rose-700" dir="ltr" style="text-align:right">${t.amount}</td>
+      <td class="p-2 border">${t.note || '-'}</td>
+      <td class="p-2 border text-xs text-rose-700 font-bold">${why}</td>
+      <td class="p-2 border text-center"><button type="button" onclick="deleteTreasury('${t.id}'); setTimeout(() => renderReport('check'), 300)" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs"><i class="fa-solid fa-trash"></i></button></td>
+    </tr>`).join('');
+    el.innerHTML = `
+      <h3 class="font-extrabold text-lg mb-1">فحص أرقام الخزينة وصافي الربح</h3>
+      <p class="text-xs text-zinc-500 mb-3">بيعرض مكونات صافي المركز المالي، وأي حركة خزينة شكلها غلط (مبلغ بالسالب أو صفر أو محفظة/نوع غير معروف).</p>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+        <div class="overflow-x-auto"><table class="w-full text-sm border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border text-right" colspan="2">مكونات الأصول والالتزامات</th></tr></thead><tbody>
+          ${line('نقدياً (كاش)', d.tAll.cashNet, d.tAll.cashNet < 0 ? 'text-rose-700' : '')}
+          ${line('فودافون كاش', d.tAll.vfNet, d.tAll.vfNet < 0 ? 'text-rose-700' : '')}
+          ${line('اتصالات كاش', d.tAll.etNet, d.tAll.etNet < 0 ? 'text-rose-700' : '')}
+          ${line('أرصدة العملاء', d.custBal)}
+          ${line('أرصدة المصنعية', d.mfgBal)}
+          ${line('أرصدة الشركاء', d.partBal)}
+          ${line('قيمة المخزن (منتجات)', d.invVal)}
+          ${line('قيمة الخامات', d.matVal)}
+          <tr class="bg-amber-50">${'<td class="p-2 border font-extrabold">إجمالي الأصول</td><td class="p-2 border font-extrabold" dir="ltr" style="text-align:right">' + fmt(d.assets) + ' ج.م</td>'}</tr>
+          ${line('(−) أرصدة الموردين', d.suppBal, 'text-rose-700')}
+          <tr class="bg-amber-50"><td class="p-2 border font-extrabold">صافي المركز المالي الحالي</td><td class="p-2 border font-extrabold" dir="ltr" style="text-align:right">${fmt(d.netPosition)} ج.م</td></tr>
+          ${line('(−) صافي المركز الافتتاحي (ثابت)', AUDIT_OPENING_NET_POSITION)}
+          <tr class="bg-emerald-50"><td class="p-2 border font-extrabold">= صافي الربح التقديري</td><td class="p-2 border font-extrabold" dir="ltr" style="text-align:right">${fmt(d.netPosition - AUDIT_OPENING_NET_POSITION)} ج.م</td></tr>
+        </tbody></table></div>
+        <div>
+          <div class="font-extrabold text-sm mb-2 ${bad.length ? 'text-rose-700' : 'text-emerald-700'}">${bad.length ? `لقيت ${bad.length} حركة خزينة غير سليمة` : 'مفيش حركات خزينة شاذة'}</div>
+          ${bad.length ? `<div class="overflow-x-auto"><table class="w-full text-xs border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">التاريخ</th><th class="p-2 border">المحفظة</th><th class="p-2 border">النوع</th><th class="p-2 border">المبلغ</th><th class="p-2 border">البيان</th><th class="p-2 border">المشكلة</th><th class="p-2 border"></th></tr></thead><tbody>${badRows}</tbody></table></div>` : ''}
+          <p class="text-[11px] text-zinc-500 mt-3">صافي الربح هنا = (صافي المركز الحالي − صافي المركز الافتتاحي الثابت). يعني أي رصيد غلط في الخزينة أو العملاء أو سعر المخزن بيظهر مباشرة في الربح.</p>
+        </div>
+      </div>`;
+  }
+
   // ---------- ربط التقارير الجديدة بقسم التقارير ----------
   const CUSTOM = {
     itemcard_inventory: () => renderItemReport('inventory'),
     itemcard_materials: () => renderItemReport('materials'),
     daily: () => renderDailyReport(),
-    profit: () => renderProfitReport()
+    profit: () => renderProfitReport(),
+    check: () => renderCheckReport()
   };
   const origRenderReport = window.renderReport;
   window.renderReport = function (type) {
@@ -559,7 +611,8 @@
       ['itemcard_inventory', 'تقرير أصناف المخزن'],
       ['itemcard_materials', 'تقرير أصناف الخامات'],
       ['daily', 'يومية الخزينة والمحافظ'],
-      ['profit', 'ربحية الأصناف']
+      ['profit', 'ربحية الأصناف'],
+      ['check', 'فحص الخزينة والربح']
     ].forEach(([key, label]) => {
       const b = document.createElement('button');
       b.className = 'rep-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-700';
