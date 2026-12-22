@@ -1608,7 +1608,10 @@
     function toggleMfgFlowWallet() {
       const kind = document.getElementById('mfg-flow-kind')?.value || 'out';
       const chk = document.getElementById('mfg-flow-no-treasury');
-      if (chk && kind === 'payment') chk.checked = false;
+      const box = document.getElementById('mfg-flow-wallet-box');
+      // الخروج والدخول حركات حساب فقط (لا تمس الخزينة) — الخزينة للدفعات بس
+      if (chk) chk.checked = kind !== 'payment';
+      if (box) box.classList.toggle('hidden', kind !== 'payment');
       updateMfgFlowHint();
     }
 
@@ -1621,8 +1624,8 @@
       if (!hint || !client) return;
       const refTxt = client.excelRef ? ` | مرجع الإكسل: <b>${client.excelRef}</b>` : '';
       let actionTxt = '';
-      if (kind === 'out') actionTxt = 'سيزود رصيد العميل (+) ويسجل منصرفاً في الخزينة (إلا إذا اخترت تسوية دفترية).';
-      else if (kind === 'in') actionTxt = 'سينقص رصيد العميل (-) ويسجل وارداً في الخزينة (إلا إذا اخترت تسوية دفترية).';
+      if (kind === 'out') actionTxt = 'سيزود رصيد العميل (+) فقط، ولا يؤثر على الخزينة.';
+      else if (kind === 'in') actionTxt = 'سينقص رصيد العميل (-) فقط، ولا يؤثر على الخزينة.';
       else actionTxt = 'سينقص رصيد العميل (-) ويزود الخزينة/المحفظة المختارة كتحصيل.';
       hint.innerHTML = `العميل: <b>${client.name}</b>${refTxt} — ${actionTxt} ${noTreasury ? '<span class="text-rose-300">(بدون خزينة)</span>' : ''}`;
     }
@@ -1635,7 +1638,7 @@
       const amount = Number(fd.get('amount')) || 0;
       const date = fd.get('date') || todayISO();
       const wallet = fd.get('wallet') || 'cash';
-      const noTreasury = !!fd.get('noTreasury');
+      const noTreasury = kind === 'payment' ? !!fd.get('noTreasury') : true; // الخروج والدخول لا يمسّان الخزينة أبداً
       const note = (fd.get('note') || '').trim();
 
       const p = (db.manufacturing || []).find(x => x.id === clientId);
