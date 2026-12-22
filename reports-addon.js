@@ -532,7 +532,7 @@
     }
     return { txs, skipped, warn, textOnly };
   }
-  window._mi = { miParseDate, miParseAmount, miHeaderIdx, miGuess, miBuildTxs };
+  window._mi = { miParseDate, miParseAmount, miHeaderIdx, miGuess, miBuildTxs, MI };
 
   const miOpts = (rows, hIdx, sel) => {
     const n = Math.max(...rows.slice(0, 30).map((r) => (r || []).length), 0);
@@ -619,7 +619,13 @@
     const withEx = document.getElementById('mi-extras')?.checked === true;
     const { txs, skipped, warn, textOnly } = miBuildTxs(MI.rows, MI.headerIdx, MI.map, withEx);
     const sum = (k) => r2(txs.filter((t) => t.kind === k).reduce((s, t) => s + t.amount, 0));
-    const first = txs.slice(0, 8).map((t) => `<tr><td class="p-1.5 border">${t.row}</td><td class="p-1.5 border whitespace-nowrap">${t.date}</td><td class="p-1.5 border font-bold ${t.kind === 'out' ? 'text-amber-800' : t.kind === 'in' ? 'text-sky-700' : 'text-emerald-700'}">${t.kind === 'out' ? 'خروج' : t.kind === 'in' ? 'دخول' : 'دفعة'}</td><td class="p-1.5 border font-bold">${fmt(t.amount)}</td><td class="p-1.5 border">${t.note || '-'}</td></tr>`).join('');
+    // معاينة الشيت بكل أعمدته (مش بس الأعمدة المختارة)، وتحت كل عنوان دوره لو مختار
+    const roles = {}; [['date', 'تاريخ'], ['note', 'بيان'], ['out', 'خروج'], ['in', 'دخول'], ['pay', 'دفعة']].forEach(([k, l]) => { if (MI.map[k] >= 0) roles[MI.map[k]] = l; });
+    const nC = Math.max(...MI.fmt.slice(MI.headerIdx).map((r) => r.length), 0);
+    const hdr = MI.fmt[MI.headerIdx] || [];
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const first = `<tr class="bg-zinc-950 text-amber-400">${Array.from({ length: nC }, (_, c) => `<th class="p-1.5 border text-right whitespace-nowrap">${esc(hdr[c]) || miColName(MI.rows, MI.headerIdx, c)}${roles[c] ? `<div class="text-[10px] text-emerald-300 font-bold">← ${roles[c]}</div>` : ''}</th>`).join('')}</tr>` +
+      MI.fmt.slice(MI.headerIdx + 1, MI.headerIdx + 9).map((r) => `<tr>${Array.from({ length: nC }, (_, c) => `<td class="p-1.5 border whitespace-nowrap ${roles[c] ? 'bg-emerald-50/60' : ''}">${esc(r[c])}</td>`).join('')}</tr>`).join('');
     const pv = document.getElementById('mi-preview');
     if (!pv) return;
     pv.innerHTML = `
@@ -629,8 +635,9 @@
         <div class="bg-zinc-950 text-white rounded-xl p-2"><div class="text-zinc-400">إجمالي الدخول</div><div class="font-extrabold text-sm">${fmt(sum('in'))}</div></div>
         <div class="bg-zinc-950 text-white rounded-xl p-2"><div class="text-zinc-400">إجمالي الدفعات</div><div class="font-extrabold text-sm">${fmt(sum('payment'))}</div></div>
       </div>
-      <div class="overflow-x-auto"><table class="w-full border-collapse"><thead><tr class="bg-zinc-100"><th class="p-1.5 border">صف</th><th class="p-1.5 border">التاريخ</th><th class="p-1.5 border">النوع</th><th class="p-1.5 border">المبلغ</th><th class="p-1.5 border">البيان</th></tr></thead><tbody>${first || '<tr><td colspan="5" class="p-3 text-center text-zinc-400">لا توجد حركات — اضبط الأعمدة</td></tr>'}</tbody></table></div>
-      ${txs.length > 8 ? `<p class="text-zinc-500 mt-1">معروض أول 8 حركات من ${txs.length}.</p>` : ''}
+      <p class="font-bold text-zinc-700 mb-1">الشيت كله (${nC} عمود) — أول 8 صفوف، والأعمدة المخضّرة هي اللي هتتسجل منها الحركات:</p>
+      <div class="overflow-x-auto"><table class="w-full border-collapse text-[11px]"><tbody>${first}</tbody></table></div>
+      <p class="text-zinc-500 mt-1">الشيت بيتحفظ بكل أعمدته كما هو، والأعمدة الخمسة المختارة فوق هي بس اللي بتتحول لحركات في الحساب.</p>
       ${skipped ? `<p class="text-zinc-500 mt-1">صفوف اتخطّت: ${skipped} (فاضية أو إجمالي أو من غير مبلغ)</p>` : ''}
       ${textOnly && textOnly.length ? `<div class="mt-1 text-zinc-600"><div class="font-bold">صفوف فيها بيانات بس من غير مبلغ، ما اتستوردتش:</div>${textOnly.slice(0, 4).map((t) => `<div>صف ${t.row}: ${t.text}</div>`).join('')}${textOnly.length > 4 ? `<div>... و${textOnly.length - 4} صف تاني</div>` : ''}</div>` : ''}
       ${warn.length ? `<div class="mt-1 text-amber-800 font-bold">${warn.slice(0, 5).map((w) => `<div>⚠ ${w}</div>`).join('')}${warn.length > 5 ? `<div>... و${warn.length - 5} تنبيه تاني</div>` : ''}</div>` : ''}
