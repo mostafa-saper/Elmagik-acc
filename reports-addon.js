@@ -579,7 +579,11 @@
     const X = window.XLSX;
     const name = document.getElementById('mi-sheet').value;
     MI.sheet = name;
-    MI.rows = X.utils.sheet_to_json(MI.wb.Sheets[name], { header: 1, raw: true, defval: '' }).filter((r) => r.some((c) => c !== ''));
+    const ws = MI.wb.Sheets[name];
+    const rawAll = X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: true });
+    const fmtAll = X.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', blankrows: true, dateNF: 'dd/mm/yyyy' });
+    MI.rows = []; MI.fmt = [];
+    rawAll.forEach((r, i) => { if (r.some((c) => c !== '')) { MI.rows.push(r); MI.fmt.push((fmtAll[i] || []).map((c) => String(c ?? '').trim().slice(0, 200))); } });
     MI.headerIdx = miHeaderIdx(MI.rows);
     MI.map = miGuess(MI.rows, MI.headerIdx);
     // مطابقة اسم الشيت باسم العميل
@@ -598,7 +602,8 @@
         <div><label class="block font-bold text-zinc-600 mb-1">صف العناوين</label><input type="number" min="1" id="mi-hrow" value="${h + 1}" onchange="miHeaderChanged()" class="w-full px-2 py-1.5 border rounded-lg" /></div>
         ${fld('date', 'التاريخ')}${fld('note', 'البيان')}${fld('out', 'خروج (+)')}${fld('in', 'دخول (−)')}${fld('pay', 'دفعة (−)')}
       </div>
-      <label class="flex items-center gap-2 font-bold text-zinc-700 mt-2 cursor-pointer"><input type="checkbox" id="mi-extras" checked onchange="miMapChanged()" class="w-4 h-4 accent-amber-600" /> أضف باقي أعمدة الشيت (أي عمود مش مختار فوق) في بيان كل حركة بنفس عناوينها</label>
+      <label class="flex items-center gap-2 font-bold text-emerald-800 mt-2 cursor-pointer"><input type="checkbox" id="mi-ledger" checked onchange="miMapChanged()" class="w-4 h-4 accent-emerald-700" /> سجّل الحركات كمان في حساب العميل (يحدّث رصيده). لو شيلتها يتحفظ الشيت للعرض بس.</label>
+      <label class="flex items-center gap-2 font-bold text-zinc-700 mt-2 cursor-pointer"><input type="checkbox" id="mi-extras" onchange="miMapChanged()" class="w-4 h-4 accent-amber-600" /> كمان ضيف باقي الأعمدة جوه بيان كل حركة (مش لازم، لأن الشيت بيتحفظ بأعمدته الأصلية)</label>
       <label class="flex items-center gap-2 font-bold text-zinc-700 mt-2 cursor-pointer"><input type="checkbox" id="mi-treasury" class="w-4 h-4 accent-amber-600" /> سجّل الدفعات في الخزينة كمان (سيبها فاضية لو دي حسابات قديمة والفلوس اتسجلت قبل كده)</label>
       <div id="mi-preview" class="mt-3"></div>`;
     window.miMapChanged();
@@ -610,7 +615,8 @@
   };
   window.miMapChanged = function () {
     ['date', 'note', 'out', 'in', 'pay'].forEach((k) => { const el = document.getElementById('mi-c-' + k); if (el) MI.map[k] = Number(el.value); });
-    const withEx = document.getElementById('mi-extras')?.checked !== false;
+    const ledgerOn = document.getElementById('mi-ledger')?.checked !== false;
+    const withEx = document.getElementById('mi-extras')?.checked === true;
     const { txs, skipped, warn, textOnly } = miBuildTxs(MI.rows, MI.headerIdx, MI.map, withEx);
     const sum = (k) => r2(txs.filter((t) => t.kind === k).reduce((s, t) => s + t.amount, 0));
     const first = txs.slice(0, 8).map((t) => `<tr><td class="p-1.5 border">${t.row}</td><td class="p-1.5 border whitespace-nowrap">${t.date}</td><td class="p-1.5 border font-bold ${t.kind === 'out' ? 'text-amber-800' : t.kind === 'in' ? 'text-sky-700' : 'text-emerald-700'}">${t.kind === 'out' ? 'خروج' : t.kind === 'in' ? 'دخول' : 'دفعة'}</td><td class="p-1.5 border font-bold">${fmt(t.amount)}</td><td class="p-1.5 border">${t.note || '-'}</td></tr>`).join('');
@@ -628,7 +634,7 @@
       ${skipped ? `<p class="text-zinc-500 mt-1">صفوف اتخطّت: ${skipped} (فاضية أو إجمالي أو من غير مبلغ)</p>` : ''}
       ${textOnly && textOnly.length ? `<div class="mt-1 text-zinc-600"><div class="font-bold">صفوف فيها بيانات بس من غير مبلغ، ما اتستوردتش:</div>${textOnly.slice(0, 4).map((t) => `<div>صف ${t.row}: ${t.text}</div>`).join('')}${textOnly.length > 4 ? `<div>... و${textOnly.length - 4} صف تاني</div>` : ''}</div>` : ''}
       ${warn.length ? `<div class="mt-1 text-amber-800 font-bold">${warn.slice(0, 5).map((w) => `<div>⚠ ${w}</div>`).join('')}${warn.length > 5 ? `<div>... و${warn.length - 5} تنبيه تاني</div>` : ''}</div>` : ''}
-      <div class="flex justify-end gap-2 mt-3"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 font-semibold">إلغاء</button><button type="button" onclick="miRun()" class="px-5 py-2 rounded-xl btn-gold font-bold" ${txs.length ? '' : 'disabled'}>استيراد ${txs.length} حركة</button></div>`;
+      <div class="flex justify-end gap-2 mt-3"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 font-semibold">إلغاء</button><button type="button" onclick="miRun()" class="px-5 py-2 rounded-xl btn-gold font-bold">حفظ الشيت بأعمدته${ledgerOn ? ' + تسجيل ' + txs.length + ' حركة' : ''}</button></div>`;
   };
 
   window.miRun = function () {
@@ -636,31 +642,93 @@
     if (!clientId) { alert('اختار العميل اللي هتستورد له الشيت.'); return; }
     const p = (db.manufacturing || []).find((x) => x.id === clientId);
     if (!p) return;
-    const { txs } = miBuildTxs(MI.rows, MI.headerIdx, MI.map, document.getElementById('mi-extras')?.checked !== false);
-    if (!txs.length) return;
+    if (!db.mfgSheets) db.mfgSheets = {};
+    const ledgerOn = document.getElementById('mi-ledger')?.checked !== false;
+    const { txs } = miBuildTxs(MI.rows, MI.headerIdx, MI.map, document.getElementById('mi-extras')?.checked === true);
     const key = MI.file + '|' + MI.sheet;
-    if ((db.partyTx || []).some((t) => t.partyId === clientId && t.importKey === key) &&
-        !confirm('الشيت ده اتستورد قبل كده لنفس العميل. لو كملت الحركات هتتكرر. تكمل؟')) return;
-    const toTreasury = !!document.getElementById('mi-treasury')?.checked;
+    const had = db.mfgSheets[clientId];
+    if (had && !confirm('العميل ده عنده شيت محفوظ قبل كده. هيتم استبداله بالشيت الجديد. تكمل؟')) return;
+    if (ledgerOn && txs.length && (db.partyTx || []).some((t) => t.partyId === clientId && t.importKey === key) &&
+        !confirm('حركات الشيت ده اتسجلت قبل كده لنفس العميل. لو كملت هتتكرر في الحساب. تكمل؟')) return;
+    if (MI.fmt.length > 3000) { alert('الشيت كبير جداً (أكتر من 3000 صف). قسّمه لملفين.'); return; }
     if (!requirePassword('استيراد شيت إكسل')) return;
-    if (!db.partyTx) db.partyTx = [];
-    txs.forEach((t) => {
-      let treasuryId = null;
-      if (t.kind === 'payment' && toTreasury) {
-        treasuryId = uid();
-        db.treasury.push({ id: treasuryId, date: t.date, wallet: 'cash', type: 'in', amount: t.amount, note: `دفعة مصنعية: ${p.name} (${t.note || 'استيراد إكسل'})` });
-      }
-      db.partyTx.push({
-        id: uid(), partyType: 'manufacturing', partyId: clientId, date: t.date, kind: t.kind, amount: t.amount,
-        wallet: 'cash', noTreasury: !treasuryId, note: `${t.note || ''} (استيراد إكسل)`.trim(), treasuryId, importKey: key
+
+    // نسخة الشيت بأعمدته كما هي (نفس القيم المعروضة في الإكسل)
+    db.mfgSheets[clientId] = { file: MI.file, sheet: MI.sheet, headerIdx: MI.headerIdx, rows: MI.fmt, at: todayISO() };
+
+    let msg = `تم حفظ الشيت لـ ${p.name} (${MI.fmt.length} صف) بنفس أعمدته.`;
+    if (ledgerOn && txs.length) {
+      const toTreasury = !!document.getElementById('mi-treasury')?.checked;
+      if (!db.partyTx) db.partyTx = [];
+      txs.forEach((t) => {
+        let treasuryId = null;
+        if (t.kind === 'payment' && toTreasury) {
+          treasuryId = uid();
+          db.treasury.push({ id: treasuryId, date: t.date, wallet: 'cash', type: 'in', amount: t.amount, note: `دفعة مصنعية: ${p.name} (${t.note || 'استيراد إكسل'})` });
+        }
+        db.partyTx.push({
+          id: uid(), partyType: 'manufacturing', partyId: clientId, date: t.date, kind: t.kind, amount: t.amount,
+          wallet: 'cash', noTreasury: !treasuryId, note: `${t.note || ''} (استيراد إكسل)`.trim(), treasuryId, importKey: key
+        });
       });
-    });
-    p.balance = computePartyLedgerWithBalance('manufacturing', clientId).closingBalance;
-    logAudit('create', 'عملاء المصنعية', `استيراد ${txs.length} حركة من إكسل (${MI.sheet}) لـ ${p.name}`);
+      p.balance = computePartyLedgerWithBalance('manufacturing', clientId).closingBalance;
+      msg += ` وتم تسجيل ${txs.length} حركة، ورصيده الجديد: ${fmt(p.balance)} ج.م`;
+    }
+    logAudit('create', 'عملاء المصنعية', `حفظ شيت إكسل (${MI.sheet}) لـ ${p.name}${ledgerOn ? ` + ${txs.length} حركة` : ''}`);
     saveDB();
     closeModal();
-    alert(`تم استيراد ${txs.length} حركة لـ ${p.name}. رصيده الجديد: ${fmt(p.balance)} ج.م`);
+    alert(msg);
   };
+
+  // عرض شيت العميل بنفس أعمدته
+  window.openMfgSheetModal = function (clientId) {
+    const p = (db.manufacturing || []).find((x) => x.id === clientId);
+    const sh = db.mfgSheets && db.mfgSheets[clientId];
+    if (!p || !sh) return;
+    const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const h = sh.headerIdx;
+    const above = sh.rows.slice(0, h).map((r) => r.filter((c) => c !== '').map(esc).join(' — ')).filter(Boolean);
+    const nCols = Math.max(...sh.rows.slice(h).map((r) => r.length), 0);
+    const head = sh.rows[h] || [];
+    const body = sh.rows.slice(h + 1).map((r) => `<tr>${Array.from({ length: nCols }, (_, c) => `<td class="p-1.5 border whitespace-nowrap">${esc(r[c] ?? '')}</td>`).join('')}</tr>`).join('');
+    openModal(`شيت ${p.name}`, `
+      <div class="text-xs space-y-2">
+        <div class="no-print flex flex-wrap items-center justify-between gap-2">
+          <span class="text-zinc-500">${esc(sh.file)} — شيت «${esc(sh.sheet)}» — ${sh.rows.length - h - 1} صف — اتحفظ ${sh.at}</span>
+          <span class="flex gap-2"><button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-zinc-950 text-amber-400 font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة</button>
+          <button type="button" onclick="miDeleteSheet('${clientId}')" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-bold"><i class="fa-solid fa-trash ml-1"></i> حذف الشيت</button></span>
+        </div>
+        ${above.length ? `<div class="font-bold text-zinc-700">${above.join('<br>')}</div>` : ''}
+        <div class="overflow-x-auto"><table class="w-full border-collapse"><thead><tr class="bg-zinc-950 text-amber-400">${Array.from({ length: nCols }, (_, c) => `<th class="p-1.5 border text-right whitespace-nowrap">${esc(head[c] ?? '')}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>
+      </div>`, 'max-w-5xl');
+  };
+  window.miDeleteSheet = function (clientId) {
+    if (!confirm('حذف الشيت المحفوظ لهذا العميل؟ (حركات حسابه ما بتتأثرش)')) return;
+    if (!requirePassword('حذف شيت إكسل')) return;
+    delete db.mfgSheets[clientId];
+    saveDB(); closeModal();
+  };
+
+  // زر «الشيت» جنب كل عميل عنده شيت محفوظ
+  const origRenderMfg = window.renderManufacturing;
+  if (origRenderMfg) {
+    window.renderManufacturing = function () {
+      origRenderMfg.apply(this, arguments);
+      const tbody = document.getElementById('manufacturing-tbody');
+      if (!tbody || !db.mfgSheets) return;
+      tbody.querySelectorAll('tr').forEach((tr) => {
+        const b = Array.from(tr.querySelectorAll('button')).find((x) => /openStatementModal\('manufacturing'/.test(x.getAttribute('onclick') || ''));
+        const m = b && (b.getAttribute('onclick') || '').match(/openStatementModal\('manufacturing','([^']+)'\)/);
+        if (!m || !db.mfgSheets[m[1]]) return;
+        const btn = document.createElement('button');
+        btn.className = 'px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-xs font-bold';
+        btn.innerHTML = '<i class="fa-solid fa-file-excel ml-1"></i> الشيت';
+        btn.onclick = () => window.openMfgSheetModal(m[1]);
+        b.parentElement.insertBefore(btn, b);
+      });
+    };
+    window.renderManufacturing();
+  }
 
   (function addMfgImportButton() {
     const add = () => {
