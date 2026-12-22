@@ -424,6 +424,234 @@
       </div>`;
   }
 
+  // ---------- استيراد شيتات الإكسل لعملاء المصنعية ----------
+  const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  const MI = { wb: null, file: '', sheet: '', rows: [], headerIdx: 0, map: {} };
+
+  function miLoadXlsx() {
+    return new Promise((resolve, reject) => {
+      if (window.XLSX) return resolve(window.XLSX);
+      const sc = document.createElement('script');
+      sc.src = XLSX_URL;
+      sc.onload = () => resolve(window.XLSX);
+      sc.onerror = () => reject(new Error('تعذّر تحميل مكتبة الإكسل — تأكد من الإنترنت'));
+      document.head.appendChild(sc);
+    });
+  }
+  const miAr2En = (str) => String(str).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+  const miIso = (y, m, d) => (y >= 1990 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31)
+    ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
+  function miParseDate(v) {
+    if (v === '' || v === null || v === undefined) return '';
+    if (v instanceof Date && !isNaN(v)) { const d2 = new Date(v.getTime() + 12 * 3600 * 1000); return miIso(d2.getFullYear(), d2.getMonth() + 1, d2.getDate()); } // +12 ساعة لتفادي فروق المنطقة الزمنية
+    if (typeof v === 'number') {
+      if (v < 20000 || v > 80000) return '';
+      const dt = new Date(Math.round((v - 25569) * 86400 * 1000));
+      return miIso(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+    }
+    const t = miAr2En(v).trim();
+    let m = t.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+    if (m) return miIso(+m[1], +m[2], +m[3]);
+    m = t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/);
+    if (m) { let y = +m[3]; if (y < 100) y += 2000; return miIso(y, +m[2], +m[1]); } // يوم/شهر/سنة
+    return '';
+  }
+  function miParseAmount(v) {
+    if (v === '' || v === null || v === undefined) return 0;
+    if (typeof v === 'number') return isFinite(v) ? v : 0;
+    const t = miAr2En(v).replace(/[,٬\s]/g, '').replace(/٫/g, '.').replace(/[^\d.\-]/g, '');
+    const n = parseFloat(t);
+    return isFinite(n) ? n : 0;
+  }
+  const miCell = (row, i) => (i >= 0 && row ? row[i] : '');
+  function miHeaderIdx(rows) {
+    for (let i = 0; i < Math.min(rows.length, 20); i++) {
+      const texts = (rows[i] || []).filter((c) => typeof c === 'string' && c.trim() && !/^[\d.,\s\-\/]+$/.test(miAr2En(c)));
+      if (texts.length >= 2) return i;
+    }
+    return 0;
+  }
+  function miColName(rows, hIdx, c) {
+    const h = String((rows[hIdx] || [])[c] ?? '').trim();
+    return h ? h : `عمود ${String.fromCharCode(65 + (c % 26))}`;
+  }
+  function miGuess(rows, hIdx) {
+    const n = Math.max(...rows.slice(0, 30).map((r) => (r || []).length), 0);
+    const g = { date: -1, note: -1, out: -1, in: -1, pay: -1 };
+    const has = (t, words) => words.some((w) => t.includes(w));
+    for (let c = 0; c < n; c++) {
+      const h = String((rows[hIdx] || [])[c] ?? '').replace(/\s+/g, ' ').trim();
+      if (!h) continue;
+      if (g.date < 0 && has(h, ['تاريخ', 'التاريخ', 'date', 'يوم'])) g.date = c;
+      else if (g.note < 0 && has(h, ['بيان', 'البيان', 'ملاحظ', 'تفاصيل', 'الصنف', 'صنف', 'شيت', 'رقم'])) g.note = c;
+      else if (g.out < 0 && has(h, ['خروج', 'خرج', 'تسليم', 'مدين', 'له', 'سحب'])) g.out = c;
+      else if (g.in < 0 && has(h, ['دخول', 'دخل', 'مرتجع', 'استلام'])) g.in = c;
+      else if (g.pay < 0 && has(h, ['دفع', 'تحصيل', 'مدفوع', 'سداد', 'دائن', 'نقد'])) g.pay = c;
+    }
+    return g;
+  }
+  function miBuildTxs(rows, hIdx, map) {
+    const txs = []; const warn = []; let skipped = 0; let lastDate = '';
+    for (let r = hIdx + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      const noteRaw = String(miCell(row, map.note) ?? '').trim();
+      if (/^(الإجمالي|اجمالي|إجمالي|المجموع|مجموع|الرصيد|total)/i.test(noteRaw)) { skipped++; continue; }
+      const dateRaw = miCell(row, map.date);
+      let date = miParseDate(dateRaw);
+      const out = miParseAmount(miCell(row, map.out));
+      const inn = miParseAmount(miCell(row, map.in));
+      const pay = miParseAmount(miCell(row, map.pay));
+      if (!(out || inn || pay)) { if (noteRaw || dateRaw) skipped++; continue; }
+      if (!date) { if (lastDate) { date = lastDate; warn.push(`صف ${r + 1}: تاريخ غير مقروء — استُخدم تاريخ الصف السابق (${lastDate})`); } else { skipped++; warn.push(`صف ${r + 1}: تاريخ غير مقروء — تم تخطيه`); continue; } }
+      lastDate = date;
+      [['out', out], ['in', inn], ['payment', pay]].forEach(([kind, amt]) => {
+        if (amt > 0) txs.push({ date, kind, amount: r2(amt), note: noteRaw, row: r + 1 });
+        else if (amt < 0) { skipped++; warn.push(`صف ${r + 1}: مبلغ بالسالب في عمود ${kind === 'out' ? 'الخروج' : kind === 'in' ? 'الدخول' : 'الدفعة'} — تم تخطيه`); }
+      });
+    }
+    return { txs, skipped, warn };
+  }
+  window._mi = { miParseDate, miParseAmount, miHeaderIdx, miGuess, miBuildTxs };
+
+  const miOpts = (rows, hIdx, sel) => {
+    const n = Math.max(...rows.slice(0, 30).map((r) => (r || []).length), 0);
+    let h = `<option value="-1" ${sel === -1 ? 'selected' : ''}>— بدون —</option>`;
+    for (let c = 0; c < n; c++) h += `<option value="${c}" ${sel === c ? 'selected' : ''}>${miColName(rows, hIdx, c)}</option>`;
+    return h;
+  };
+
+  window.openMfgImportModal = function () {
+    MI.wb = null; MI.rows = [];
+    openModal('استيراد شيت إكسل لعميل مصنعية', `
+      <div class="space-y-3 text-xs" id="mi-root">
+        <div class="bg-amber-50 border gold-border rounded-xl p-3 text-amber-950 font-bold leading-6">اختار ملف الإكسل، وبعدها اختار الشيت والعميل وحدد أعمدة التاريخ والخروج والدخول والدفعة. كل عميل ممكن يكون أعمدته مختلفة. المعاينة بتظهر قبل ما يتسجل أي حاجة.</div>
+        <div><label class="block font-bold text-zinc-600 mb-1">ملف الإكسل (xlsx / xls / csv)</label><input type="file" id="mi-file" accept=".xlsx,.xls,.csv" onchange="miFileChosen(this)" class="w-full px-3 py-2 border rounded-xl bg-white" /></div>
+        <div id="mi-step2"></div>
+      </div>`, 'max-w-3xl');
+  };
+
+  window.miFileChosen = async function (inp) {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    const box = document.getElementById('mi-step2');
+    box.innerHTML = '<p class="text-zinc-500">جاري قراءة الملف...</p>';
+    try {
+      const X = await miLoadXlsx();
+      const buf = await f.arrayBuffer();
+      MI.wb = X.read(buf, { type: 'array', cellDates: true });
+      MI.file = f.name;
+      const names = MI.wb.SheetNames;
+      const clients = db.manufacturing || [];
+      box.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block font-bold text-zinc-600 mb-1">الشيت</label><select id="mi-sheet" onchange="miSheetChosen()" class="w-full px-3 py-2 border rounded-xl font-bold">${names.map((n) => `<option value="${n}">${n}</option>`).join('')}</select></div>
+          <div><label class="block font-bold text-zinc-600 mb-1">العميل في البرنامج</label><select id="mi-client" class="w-full px-3 py-2 border rounded-xl font-bold"></select></div>
+        </div>
+        <div id="mi-map" class="mt-3"></div>`;
+      window.miSheetChosen();
+    } catch (e) {
+      box.innerHTML = `<p class="text-rose-600 font-bold">${e.message || e}</p>`;
+    }
+  };
+
+  window.miSheetChosen = function () {
+    const X = window.XLSX;
+    const name = document.getElementById('mi-sheet').value;
+    MI.sheet = name;
+    MI.rows = X.utils.sheet_to_json(MI.wb.Sheets[name], { header: 1, raw: true, defval: '' }).filter((r) => r.some((c) => c !== ''));
+    MI.headerIdx = miHeaderIdx(MI.rows);
+    MI.map = miGuess(MI.rows, MI.headerIdx);
+    // مطابقة اسم الشيت باسم العميل
+    const clients = db.manufacturing || [];
+    const norm = (x) => String(x).replace(/\s+/g, '').toLowerCase();
+    const hit = clients.find((c) => norm(c.name) === norm(name)) || clients.find((c) => norm(name).includes(norm(c.name)) || norm(c.name).includes(norm(name)));
+    document.getElementById('mi-client').innerHTML = `<option value="">— اختر العميل —</option>${clients.map((c) => `<option value="${c.id}" ${hit && hit.id === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}`;
+    window.miRenderMap();
+  };
+
+  window.miRenderMap = function () {
+    const rows = MI.rows, h = MI.headerIdx, m = MI.map;
+    const fld = (key, label) => `<div><label class="block font-bold text-zinc-600 mb-1">${label}</label><select id="mi-c-${key}" onchange="miMapChanged()" class="w-full px-2 py-1.5 border rounded-lg">${miOpts(rows, h, m[key])}</select></div>`;
+    document.getElementById('mi-map').innerHTML = `
+      <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
+        <div><label class="block font-bold text-zinc-600 mb-1">صف العناوين</label><input type="number" min="1" id="mi-hrow" value="${h + 1}" onchange="miHeaderChanged()" class="w-full px-2 py-1.5 border rounded-lg" /></div>
+        ${fld('date', 'التاريخ')}${fld('note', 'البيان')}${fld('out', 'خروج (+)')}${fld('in', 'دخول (−)')}${fld('pay', 'دفعة (−)')}
+      </div>
+      <label class="flex items-center gap-2 font-bold text-zinc-700 mt-2 cursor-pointer"><input type="checkbox" id="mi-treasury" class="w-4 h-4 accent-amber-600" /> سجّل الدفعات في الخزينة كمان (سيبها فاضية لو دي حسابات قديمة والفلوس اتسجلت قبل كده)</label>
+      <div id="mi-preview" class="mt-3"></div>`;
+    window.miMapChanged();
+  };
+  window.miHeaderChanged = function () {
+    MI.headerIdx = Math.max(0, (Number(document.getElementById('mi-hrow').value) || 1) - 1);
+    MI.map = miGuess(MI.rows, MI.headerIdx);
+    window.miRenderMap();
+  };
+  window.miMapChanged = function () {
+    ['date', 'note', 'out', 'in', 'pay'].forEach((k) => { const el = document.getElementById('mi-c-' + k); if (el) MI.map[k] = Number(el.value); });
+    const { txs, skipped, warn } = miBuildTxs(MI.rows, MI.headerIdx, MI.map);
+    const sum = (k) => r2(txs.filter((t) => t.kind === k).reduce((s, t) => s + t.amount, 0));
+    const first = txs.slice(0, 8).map((t) => `<tr><td class="p-1.5 border">${t.row}</td><td class="p-1.5 border whitespace-nowrap">${t.date}</td><td class="p-1.5 border font-bold ${t.kind === 'out' ? 'text-amber-800' : t.kind === 'in' ? 'text-sky-700' : 'text-emerald-700'}">${t.kind === 'out' ? 'خروج' : t.kind === 'in' ? 'دخول' : 'دفعة'}</td><td class="p-1.5 border font-bold">${fmt(t.amount)}</td><td class="p-1.5 border">${t.note || '-'}</td></tr>`).join('');
+    const pv = document.getElementById('mi-preview');
+    if (!pv) return;
+    pv.innerHTML = `
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center mb-2">
+        <div class="bg-zinc-950 text-white rounded-xl p-2"><div class="text-zinc-400">حركات هتتسجل</div><div class="font-extrabold text-amber-400 text-sm">${txs.length}</div></div>
+        <div class="bg-zinc-950 text-white rounded-xl p-2"><div class="text-zinc-400">إجمالي الخروج</div><div class="font-extrabold text-sm">${fmt(sum('out'))}</div></div>
+        <div class="bg-zinc-950 text-white rounded-xl p-2"><div class="text-zinc-400">إجمالي الدخول</div><div class="font-extrabold text-sm">${fmt(sum('in'))}</div></div>
+        <div class="bg-zinc-950 text-white rounded-xl p-2"><div class="text-zinc-400">إجمالي الدفعات</div><div class="font-extrabold text-sm">${fmt(sum('payment'))}</div></div>
+      </div>
+      <div class="overflow-x-auto"><table class="w-full border-collapse"><thead><tr class="bg-zinc-100"><th class="p-1.5 border">صف</th><th class="p-1.5 border">التاريخ</th><th class="p-1.5 border">النوع</th><th class="p-1.5 border">المبلغ</th><th class="p-1.5 border">البيان</th></tr></thead><tbody>${first || '<tr><td colspan="5" class="p-3 text-center text-zinc-400">لا توجد حركات — اضبط الأعمدة</td></tr>'}</tbody></table></div>
+      ${txs.length > 8 ? `<p class="text-zinc-500 mt-1">معروض أول 8 حركات من ${txs.length}.</p>` : ''}
+      ${skipped ? `<p class="text-zinc-500 mt-1">صفوف اتخطّت (فاضية أو إجمالي): ${skipped}</p>` : ''}
+      ${warn.length ? `<div class="mt-1 text-amber-800 font-bold">${warn.slice(0, 5).map((w) => `<div>⚠ ${w}</div>`).join('')}${warn.length > 5 ? `<div>... و${warn.length - 5} تنبيه تاني</div>` : ''}</div>` : ''}
+      <div class="flex justify-end gap-2 mt-3"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 font-semibold">إلغاء</button><button type="button" onclick="miRun()" class="px-5 py-2 rounded-xl btn-gold font-bold" ${txs.length ? '' : 'disabled'}>استيراد ${txs.length} حركة</button></div>`;
+  };
+
+  window.miRun = function () {
+    const clientId = document.getElementById('mi-client').value;
+    if (!clientId) { alert('اختار العميل اللي هتستورد له الشيت.'); return; }
+    const p = (db.manufacturing || []).find((x) => x.id === clientId);
+    if (!p) return;
+    const { txs } = miBuildTxs(MI.rows, MI.headerIdx, MI.map);
+    if (!txs.length) return;
+    const key = MI.file + '|' + MI.sheet;
+    if ((db.partyTx || []).some((t) => t.partyId === clientId && t.importKey === key) &&
+        !confirm('الشيت ده اتستورد قبل كده لنفس العميل. لو كملت الحركات هتتكرر. تكمل؟')) return;
+    const toTreasury = !!document.getElementById('mi-treasury')?.checked;
+    if (!requirePassword('استيراد شيت إكسل')) return;
+    if (!db.partyTx) db.partyTx = [];
+    txs.forEach((t) => {
+      let treasuryId = null;
+      if (t.kind === 'payment' && toTreasury) {
+        treasuryId = uid();
+        db.treasury.push({ id: treasuryId, date: t.date, wallet: 'cash', type: 'in', amount: t.amount, note: `دفعة مصنعية: ${p.name} (${t.note || 'استيراد إكسل'})` });
+      }
+      db.partyTx.push({
+        id: uid(), partyType: 'manufacturing', partyId: clientId, date: t.date, kind: t.kind, amount: t.amount,
+        wallet: 'cash', noTreasury: !treasuryId, note: `${t.note || ''} (استيراد إكسل)`.trim(), treasuryId, importKey: key
+      });
+    });
+    p.balance = computePartyLedgerWithBalance('manufacturing', clientId).closingBalance;
+    logAudit('create', 'عملاء المصنعية', `استيراد ${txs.length} حركة من إكسل (${MI.sheet}) لـ ${p.name}`);
+    saveDB();
+    closeModal();
+    alert(`تم استيراد ${txs.length} حركة لـ ${p.name}. رصيده الجديد: ${fmt(p.balance)} ج.م`);
+  };
+
+  (function addMfgImportButton() {
+    const add = () => {
+      const anchor = document.querySelector('#sec-manufacturing button[onclick*="openPartyModal(\'manufacturing\')"]');
+      if (!anchor || document.getElementById('mfg-import-btn')) return;
+      const b = document.createElement('button');
+      b.id = 'mfg-import-btn';
+      b.className = 'admin-only px-3.5 py-2 bg-emerald-700 text-white text-xs font-bold rounded-xl hover:bg-emerald-800 transition';
+      b.innerHTML = '<i class="fa-solid fa-file-excel ml-1"></i> استيراد من إكسل';
+      b.onclick = () => window.openMfgImportModal();
+      anchor.parentElement.insertBefore(b, anchor);
+    };
+    add();
+  })();
+
   // ---------- ربط التقارير الجديدة بقسم التقارير ----------
   const CUSTOM = {
     itemcard_inventory: () => renderItemReport('inventory'),
