@@ -490,8 +490,15 @@
     }
     return g;
   }
-  function miBuildTxs(rows, hIdx, map) {
-    const txs = []; const warn = []; let skipped = 0; let lastDate = '';
+  function miFmtVal(v) {
+    if (v instanceof Date && !isNaN(v)) return miParseDate(v);
+    if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(r2(v));
+    return String(v).trim();
+  }
+  function miBuildTxs(rows, hIdx, map, withExtras = true) {
+    const txs = []; const warn = []; let skipped = 0; let lastDate = ''; const textOnly = [];
+    const mapped = new Set([map.date, map.note, map.out, map.in, map.pay]);
+    const nCols = Math.max(...rows.slice(0, 40).map((r) => (r || []).length), 0);
     for (let r = hIdx + 1; r < rows.length; r++) {
       const row = rows[r] || [];
       const noteRaw = String(miCell(row, map.note) ?? '').trim();
@@ -501,15 +508,29 @@
       const out = miParseAmount(miCell(row, map.out));
       const inn = miParseAmount(miCell(row, map.in));
       const pay = miParseAmount(miCell(row, map.pay));
-      if (!(out || inn || pay)) { if (noteRaw || dateRaw) skipped++; continue; }
+      if (!(out || inn || pay)) {
+        if (noteRaw || dateRaw) { skipped++; textOnly.push({ row: r + 1, text: (row.filter((c) => c !== '').map(miFmtVal).join(' | ')).slice(0, 90) }); }
+        continue;
+      }
+      let noteFull = noteRaw;
+      if (withExtras) {
+        const parts = [];
+        for (let c = 0; c < nCols; c++) {
+          if (mapped.has(c)) continue;
+          const v = row[c];
+          if (v === '' || v === null || v === undefined) continue;
+          parts.push(`${miColName(rows, hIdx, c)}: ${miFmtVal(v)}`);
+        }
+        if (parts.length) noteFull = (noteRaw ? noteRaw + ' | ' : '') + parts.join(' | ');
+      }
       if (!date) { if (lastDate) { date = lastDate; warn.push(`صف ${r + 1}: تاريخ غير مقروء — استُخدم تاريخ الصف السابق (${lastDate})`); } else { skipped++; warn.push(`صف ${r + 1}: تاريخ غير مقروء — تم تخطيه`); continue; } }
       lastDate = date;
       [['out', out], ['in', inn], ['payment', pay]].forEach(([kind, amt]) => {
-        if (amt > 0) txs.push({ date, kind, amount: r2(amt), note: noteRaw, row: r + 1 });
+        if (amt > 0) txs.push({ date, kind, amount: r2(amt), note: noteFull, row: r + 1 });
         else if (amt < 0) { skipped++; warn.push(`صف ${r + 1}: مبلغ بالسالب في عمود ${kind === 'out' ? 'الخروج' : kind === 'in' ? 'الدخول' : 'الدفعة'} — تم تخطيه`); }
       });
     }
-    return { txs, skipped, warn };
+    return { txs, skipped, warn, textOnly };
   }
   window._mi = { miParseDate, miParseAmount, miHeaderIdx, miGuess, miBuildTxs };
 
@@ -577,6 +598,7 @@
         <div><label class="block font-bold text-zinc-600 mb-1">صف العناوين</label><input type="number" min="1" id="mi-hrow" value="${h + 1}" onchange="miHeaderChanged()" class="w-full px-2 py-1.5 border rounded-lg" /></div>
         ${fld('date', 'التاريخ')}${fld('note', 'البيان')}${fld('out', 'خروج (+)')}${fld('in', 'دخول (−)')}${fld('pay', 'دفعة (−)')}
       </div>
+      <label class="flex items-center gap-2 font-bold text-zinc-700 mt-2 cursor-pointer"><input type="checkbox" id="mi-extras" checked onchange="miMapChanged()" class="w-4 h-4 accent-amber-600" /> أضف باقي أعمدة الشيت (أي عمود مش مختار فوق) في بيان كل حركة بنفس عناوينها</label>
       <label class="flex items-center gap-2 font-bold text-zinc-700 mt-2 cursor-pointer"><input type="checkbox" id="mi-treasury" class="w-4 h-4 accent-amber-600" /> سجّل الدفعات في الخزينة كمان (سيبها فاضية لو دي حسابات قديمة والفلوس اتسجلت قبل كده)</label>
       <div id="mi-preview" class="mt-3"></div>`;
     window.miMapChanged();
@@ -588,7 +610,8 @@
   };
   window.miMapChanged = function () {
     ['date', 'note', 'out', 'in', 'pay'].forEach((k) => { const el = document.getElementById('mi-c-' + k); if (el) MI.map[k] = Number(el.value); });
-    const { txs, skipped, warn } = miBuildTxs(MI.rows, MI.headerIdx, MI.map);
+    const withEx = document.getElementById('mi-extras')?.checked !== false;
+    const { txs, skipped, warn, textOnly } = miBuildTxs(MI.rows, MI.headerIdx, MI.map, withEx);
     const sum = (k) => r2(txs.filter((t) => t.kind === k).reduce((s, t) => s + t.amount, 0));
     const first = txs.slice(0, 8).map((t) => `<tr><td class="p-1.5 border">${t.row}</td><td class="p-1.5 border whitespace-nowrap">${t.date}</td><td class="p-1.5 border font-bold ${t.kind === 'out' ? 'text-amber-800' : t.kind === 'in' ? 'text-sky-700' : 'text-emerald-700'}">${t.kind === 'out' ? 'خروج' : t.kind === 'in' ? 'دخول' : 'دفعة'}</td><td class="p-1.5 border font-bold">${fmt(t.amount)}</td><td class="p-1.5 border">${t.note || '-'}</td></tr>`).join('');
     const pv = document.getElementById('mi-preview');
@@ -602,7 +625,8 @@
       </div>
       <div class="overflow-x-auto"><table class="w-full border-collapse"><thead><tr class="bg-zinc-100"><th class="p-1.5 border">صف</th><th class="p-1.5 border">التاريخ</th><th class="p-1.5 border">النوع</th><th class="p-1.5 border">المبلغ</th><th class="p-1.5 border">البيان</th></tr></thead><tbody>${first || '<tr><td colspan="5" class="p-3 text-center text-zinc-400">لا توجد حركات — اضبط الأعمدة</td></tr>'}</tbody></table></div>
       ${txs.length > 8 ? `<p class="text-zinc-500 mt-1">معروض أول 8 حركات من ${txs.length}.</p>` : ''}
-      ${skipped ? `<p class="text-zinc-500 mt-1">صفوف اتخطّت (فاضية أو إجمالي): ${skipped}</p>` : ''}
+      ${skipped ? `<p class="text-zinc-500 mt-1">صفوف اتخطّت: ${skipped} (فاضية أو إجمالي أو من غير مبلغ)</p>` : ''}
+      ${textOnly && textOnly.length ? `<div class="mt-1 text-zinc-600"><div class="font-bold">صفوف فيها بيانات بس من غير مبلغ، ما اتستوردتش:</div>${textOnly.slice(0, 4).map((t) => `<div>صف ${t.row}: ${t.text}</div>`).join('')}${textOnly.length > 4 ? `<div>... و${textOnly.length - 4} صف تاني</div>` : ''}</div>` : ''}
       ${warn.length ? `<div class="mt-1 text-amber-800 font-bold">${warn.slice(0, 5).map((w) => `<div>⚠ ${w}</div>`).join('')}${warn.length > 5 ? `<div>... و${warn.length - 5} تنبيه تاني</div>` : ''}</div>` : ''}
       <div class="flex justify-end gap-2 mt-3"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-zinc-100 font-semibold">إلغاء</button><button type="button" onclick="miRun()" class="px-5 py-2 rounded-xl btn-gold font-bold" ${txs.length ? '' : 'disabled'}>استيراد ${txs.length} حركة</button></div>`;
   };
@@ -612,7 +636,7 @@
     if (!clientId) { alert('اختار العميل اللي هتستورد له الشيت.'); return; }
     const p = (db.manufacturing || []).find((x) => x.id === clientId);
     if (!p) return;
-    const { txs } = miBuildTxs(MI.rows, MI.headerIdx, MI.map);
+    const { txs } = miBuildTxs(MI.rows, MI.headerIdx, MI.map, document.getElementById('mi-extras')?.checked !== false);
     if (!txs.length) return;
     const key = MI.file + '|' + MI.sheet;
     if ((db.partyTx || []).some((t) => t.partyId === clientId && t.importKey === key) &&
