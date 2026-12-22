@@ -532,7 +532,7 @@
     }
     return { txs, skipped, warn, textOnly };
   }
-  window._mi = { miParseDate, miParseAmount, miHeaderIdx, miGuess, miBuildTxs, MI };
+  window._mi = { miParseDate, miParseAmount, miHeaderIdx, miGuess, miBuildTxs, MI, get buildSheetPdfBlob() { return buildSheetPdfBlob; } };
 
   const miOpts = (rows, hIdx, sel) => {
     const n = Math.max(...rows.slice(0, 30).map((r) => (r || []).length), 0);
@@ -701,8 +701,8 @@
     openModal(`شيت ${p.name}`, `
       <div class="text-xs space-y-2">
         <div class="no-print flex flex-wrap items-center justify-between gap-2">
-          <span class="text-zinc-500">${esc(sh.file)} — شيت «${esc(sh.sheet)}» — ${sh.rows.length - h - 1} صف — اتحفظ ${sh.at}</span>
-          <span class="flex gap-2"><button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-zinc-950 text-amber-400 font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة</button>
+          <span class="text-zinc-500">${esc(sh.file)} — شيت «${esc(sh.sheet)}» — ${sh.rows.length - h - 1} صف — اتحفظ ${sh.at} | رصيد البرنامج الحالي: <b>${fmt(computePartyLedgerWithBalance('manufacturing', clientId).closingBalance)} ج.م</b> (للمقارنة برصيد الشيت)</span>
+          <span class="flex gap-2"><button type="button" onclick="sendMfgSheetPdf('${clientId}', this)" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold"><i class="fa-brands fa-whatsapp ml-1"></i> PDF / واتساب</button><button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-zinc-950 text-amber-400 font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة</button>
           <button type="button" onclick="miDeleteSheet('${clientId}')" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-bold"><i class="fa-solid fa-trash ml-1"></i> حذف الشيت</button></span>
         </div>
         ${above.length ? `<div class="font-bold text-zinc-700">${above.join('<br>')}</div>` : ''}
@@ -715,6 +715,122 @@
     delete db.mfgSheets[clientId];
     saveDB(); closeModal();
   };
+
+  // ---------- PDF شيت العميل: بنفس الأعمدة وبعرض الورقة (أفقي لو الأعمدة كتير) ----------
+  async function buildSheetPdfBlob(p, sh) {
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const h = sh.headerIdx;
+    const head = sh.rows[h] || [];
+    const nCols = Math.max(...sh.rows.slice(h).map((r) => r.length), 0);
+    const landscape = nCols > 6;
+    const PW = landscape ? 1123 : 794, PH = landscape ? 794 : 1123;
+    const fs = nCols <= 6 ? 12 : (nCols <= 9 ? 11 : 10);
+    const pad = nCols > 10 ? 4 : 6;
+    const title = `كشف حساب — ${p.name}`;
+    const above = sh.rows.slice(0, h).map((r) => r.filter((c) => c !== '').map(esc).join(' — ')).filter(Boolean);
+    const data = sh.rows.slice(h + 1);
+
+    const headBlock = () => {
+      const d = document.createElement('div');
+      d.style.cssText = 'background:#09090b;color:#fff;padding:10px 14px;border-radius:10px;border:1px solid #d4af37;display:flex;justify-content:space-between;align-items:center;';
+      d.innerHTML = `<div><div style="font-size:16px;font-weight:800;color:#f5d061;">شركة الماجيك لصناعة البلاستيك</div>
+        <div style="font-size:12px;color:#e4e4e7;margin-top:3px;">كشف حساب عميل المصنعية: <b>${esc(p.name)}</b>${p.excelRef ? ' — شيت: ' + esc(p.excelRef) : ''}</div>
+        ${above.length ? `<div style="font-size:11px;color:#d4d4d8;margin-top:3px;">${above.join('<br>')}</div>` : ''}</div>`;
+      return d;
+    };
+    const th = () => `<thead><tr style="background:#18181b;color:#f5d061;">${Array.from({ length: nCols }, (_, c) => `<th style="padding:${pad}px;border:1px solid #3f3f46;text-align:right;">${esc(head[c] ?? '')}</th>`).join('')}</tr></thead>`;
+    const tr = (r) => `<tr>${Array.from({ length: nCols }, (_, c) => `<td style="padding:${pad}px;border:1px solid #e4e4e7;text-align:right;">${esc(r[c] ?? '')}</td>`).join('')}</tr>`;
+    const tableHtml = (rowsArr) => `<table style="width:100%;border-collapse:collapse;font-size:${fs}px;table-layout:auto;">${th()}<tbody>${rowsArr.map(tr).join('')}</tbody></table>`;
+
+    const staging = document.createElement('div');
+    staging.style.cssText = `position:fixed;left:-9999px;top:0;width:${PW}px;background:#fff;z-index:-1;`;
+    document.body.appendChild(staging);
+    try {
+      const mk = (n) => {
+        const sh2 = createPdfPageShell(n, '', title, `عدد الأعمدة: ${nCols}`);
+        sh2.page.style.width = PW + 'px'; sh2.page.style.minHeight = PH + 'px';
+        return sh2;
+      };
+      // قياس سعة الصفحة وارتفاع الصفوف
+      const probe = mk(1); staging.appendChild(probe.page);
+      const hb = headBlock(); probe.body.appendChild(hb);
+      const holder = document.createElement('div'); holder.innerHTML = tableHtml(data); probe.body.appendChild(holder);
+      await new Promise((r) => requestAnimationFrame(r));
+      const emptyProbe = mk(1); staging.appendChild(emptyProbe.page);
+      await new Promise((r) => requestAnimationFrame(r));
+      const cap = emptyProbe.body.offsetHeight;           // سعة جسم الصفحة الفاضية
+      const headH = hb.getBoundingClientRect().height + 12;
+      const theadH = holder.querySelector('thead').getBoundingClientRect().height;
+      const rowH = Array.from(holder.querySelectorAll('tbody > tr')).map((x) => x.getBoundingClientRect().height);
+      probe.page.remove(); emptyProbe.page.remove();
+
+      const pagesRows = []; let cur = []; let used = headH + theadH;
+      rowH.forEach((hh, i) => {
+        if (cur.length && used + hh > cap - 4) { pagesRows.push(cur); cur = []; used = theadH; }
+        cur.push(data[i]); used += hh;
+      });
+      pagesRows.push(cur);
+
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF(landscape ? 'l' : 'p', 'mm', 'a4');
+      const pageWmm = pdf.internal.pageSize.getWidth(), pageHmm = pdf.internal.pageSize.getHeight();
+      const mg = 5, uw = pageWmm - mg * 2, uh = pageHmm - mg * 2;
+
+      for (let i = 0; i < pagesRows.length; i++) {
+        const pg = mk(i + 1);
+        pg.page.querySelector('[data-page-label]').textContent = `صفحة ${i + 1} من ${pagesRows.length}`;
+        if (i === 0) pg.body.appendChild(headBlock());
+        const w = document.createElement('div'); w.innerHTML = tableHtml(pagesRows[i]); pg.body.appendChild(w);
+        staging.appendChild(pg.page);
+        await new Promise((r) => requestAnimationFrame(r));
+        const canvas = await html2canvas(pg.page, { scale: 2, width: PW, windowWidth: PW, backgroundColor: '#ffffff', useCORS: true });
+        if (i > 0) pdf.addPage();
+        const rh = (canvas.height * uw) / canvas.width;
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.94), 'JPEG', mg, mg, uw, Math.min(rh, uh));
+        pg.page.remove();
+      }
+      return pdf.output('blob');
+    } finally {
+      staging.remove();
+    }
+  }
+
+  window.sendMfgSheetPdf = async function (clientId, btnEl) {
+    const p = (db.manufacturing || []).find((x) => x.id === clientId);
+    const sh = db.mfgSheets && db.mfgSheets[clientId];
+    if (!p || !sh) return;
+    const orig = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري تجهيز PDF...'; }
+    try {
+      const blob = await buildSheetPdfBlob(p, sh);
+      const fileName = `كشف_حساب_${p.name.replace(/\s+/g, '_')}_${todayISO()}.pdf`;
+      const file = new File([blob], fileName, { type: 'application/pdf' });
+      const caption = `كشف حساب ${p.name} — شركة الماجيك لصناعة البلاستيك`;
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ title: fileName, text: caption, files: [file] }); return; }
+        catch (err) { if (err && err.name === 'AbortError') return; }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = fileName;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      const phone = typeof formatEgyptWhatsAppPhone === 'function' ? formatEgyptWhatsAppPhone(p.phone) : '';
+      window.open(phone ? `https://wa.me/${phone}?text=${encodeURIComponent(caption)}` : `https://wa.me/?text=${encodeURIComponent(caption)}`, '_blank', 'noopener,noreferrer');
+    } catch (e) {
+      alert('تعذّر تجهيز الـ PDF: ' + (e.message || e));
+    } finally {
+      if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = orig; }
+    }
+  };
+
+  // كشف حساب المصنعية PDF: لو العميل عنده شيت محفوظ يطلع الشيت بأعمدته (مش حساب البرنامج)
+  const origSendStatementPdf = window.sendStatementPdfWhatsApp;
+  if (origSendStatementPdf) {
+    window.sendStatementPdfWhatsApp = function (type, partyId, btnEl) {
+      if (type === 'manufacturing' && db.mfgSheets && db.mfgSheets[partyId]) return window.sendMfgSheetPdf(partyId, btnEl);
+      return origSendStatementPdf.apply(this, arguments);
+    };
+  }
 
   // زر «الشيت» جنب كل عميل عنده شيت محفوظ
   const origRenderMfg = window.renderManufacturing;
