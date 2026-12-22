@@ -559,32 +559,6 @@
   const origKindLabel = window.partyKindLabel;
   if (origKindLabel) window.partyKindLabel = function (type, kind) { return kind === 'adjust' ? 'تسوية مطابقة مع الشيت' : origKindLabel(type, kind); };
 
-  // ---- فتح الشيت من البرنامج (رابط لكل عميل أو رابط عام) ----
-  const cleanUrl = (u) => { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; return u; };
-  window.openMfgSheetLink = function (clientId) {
-    const p = (db.manufacturing || []).find((x) => x.id === clientId);
-    if (!p) return;
-    const url = p.sheetUrl || db.mfgSheetUrl;
-    if (!url) { window.setMfgSheetLink(clientId); return; }
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
-  window.setMfgSheetLink = function (clientId) {
-    const p = (db.manufacturing || []).find((x) => x.id === clientId);
-    if (!p) return;
-    if (typeof isAdmin === 'function' && !isAdmin()) { alert('تعديل رابط الشيت للمدير فقط.'); return; }
-    const v = prompt(`الصق رابط شيت ${p.name} (Google Sheets أو OneDrive). سيبه فاضي لمسح الرابط:`, p.sheetUrl || '');
-    if (v === null) return;
-    p.sheetUrl = cleanUrl(v);
-    saveDB();
-  };
-  window.setMfgSheetBaseLink = function () {
-    if (typeof isAdmin === 'function' && !isAdmin()) { alert('تعديل الرابط للمدير فقط.'); return; }
-    const v = prompt('الصق رابط ملف الشيت العام (بيتفتح لأي عميل ماله رابط خاص). سيبه فاضي لمسحه:', db.mfgSheetUrl || '');
-    if (v === null) return;
-    db.mfgSheetUrl = cleanUrl(v);
-    saveDB();
-  };
-
   const origRenderMfg = window.renderManufacturing;
   if (origRenderMfg) {
     window.renderManufacturing = function () {
@@ -597,25 +571,12 @@
         if (!m) return;
         const id = m[1];
         const mk = (cls, html, fn, title) => { const x = document.createElement('button'); x.className = cls + ' text-xs font-bold px-2.5 py-1 rounded-lg whitespace-nowrap'; x.innerHTML = html; x.title = title || ''; x.onclick = fn; return x; };
-        const open = mk('bg-emerald-50 text-emerald-800 hover:bg-emerald-100', '<i class="fa-solid fa-table ml-1"></i> الشيت', () => window.openMfgSheetLink(id), 'فتح الشيت');
-        const edit = mk('bg-zinc-100 text-zinc-600 hover:bg-zinc-200 admin-only', '<i class="fa-solid fa-link"></i>', () => window.setMfgSheetLink(id), 'تعديل رابط الشيت');
-        const rec = mk('bg-amber-100 text-amber-950 hover:bg-amber-200 admin-only', '<i class="fa-solid fa-scale-balanced ml-1"></i> مطابقة', () => window.startSheetReconcile(id), 'مطابقة الرصيد من ملف إكسل');
-        [open, edit, rec].forEach((x) => b.parentElement.insertBefore(x, b));
+        const rec = mk('bg-amber-100 text-amber-950 hover:bg-amber-200 admin-only', '<i class="fa-solid fa-scale-balanced ml-1"></i> مطابقة من الشيت', () => window.startSheetReconcile(id), 'اختار ملف الإكسل من الكمبيوتر وطابق الرصيد');
+        b.parentElement.insertBefore(rec, b);
       });
     };
     window.renderManufacturing();
   }
-  (function addBaseLinkButton() {
-    const anchor = document.querySelector('#sec-manufacturing button[onclick*="openPartyModal(\'manufacturing\')"]');
-    if (!anchor || document.getElementById('mfg-base-link-btn')) return;
-    const b = document.createElement('button');
-    b.id = 'mfg-base-link-btn';
-    b.className = 'admin-only px-3.5 py-2 bg-zinc-100 text-zinc-700 text-xs font-bold rounded-xl hover:bg-zinc-200 transition';
-    b.innerHTML = '<i class="fa-solid fa-link ml-1"></i> رابط الشيت العام';
-    b.onclick = () => window.setMfgSheetBaseLink();
-    anchor.parentElement.insertBefore(b, anchor);
-  })();
-
   // ---------- ربط التقارير الجديدة بقسم التقارير ----------
   const CUSTOM = {
     itemcard_inventory: () => renderItemReport('inventory'),
