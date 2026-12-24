@@ -1393,10 +1393,60 @@
       openModal(`سجل حركات العامل: ${w.name}`, `
         <div class="space-y-3 text-xs">
           <div class="bg-zinc-950 text-white p-3 rounded-xl flex justify-between"><span>القبض الأسبوعي: <b class="text-amber-400">${fmt(w.weeklyWage)} ج.م</b></span><span>الوظيفة: <b>${w.role || '-'}</b></span></div>
-          <table class="w-full border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">التاريخ</th><th class="p-2 border">النوع</th><th class="p-2 border">المبلغ</th><th class="p-2 border">الحالة</th><th class="p-2 border">البيان</th></tr></thead><tbody>
-            ${txs.map(t => `<tr><td class="p-2 border">${t.date}</td><td class="p-2 border font-bold">${kindMap[t.kind] || t.kind}</td><td class="p-2 border font-bold">${fmt(t.amount)}</td><td class="p-2 border">${t.settled ? 'تمت التسوية' : 'معلق'}</td><td class="p-2 border">${t.note || '-'}</td></tr>`).join('') || '<tr><td colspan="5" class="p-4 text-center text-zinc-400">لا توجد حركات</td></tr>'}
+          <table class="w-full border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">التاريخ</th><th class="p-2 border">النوع</th><th class="p-2 border">المبلغ</th><th class="p-2 border">الحالة</th><th class="p-2 border">البيان</th>${canEditOrDelete() ? '<th class="p-2 border no-print">إجراء</th>' : ''}</tr></thead><tbody>
+            ${txs.map(t => `<tr><td class="p-2 border">${t.date}</td><td class="p-2 border font-bold">${kindMap[t.kind] || t.kind}</td><td class="p-2 border font-bold">${fmt(t.amount)}</td><td class="p-2 border">${t.settled ? 'تمت التسوية' : 'معلق'}</td><td class="p-2 border">${t.note || '-'}</td>${canEditOrDelete() ? `<td class="p-2 border text-center no-print"><button onclick="openWorkerTxEditModal('${t.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 text-xs font-bold"><i class="fa-solid fa-pen ml-1"></i> تعديل</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="${canEditOrDelete() ? 6 : 5}" class="p-4 text-center text-zinc-400">لا توجد حركات</td></tr>`}
           </tbody></table>
         </div>`, 'max-w-2xl');
+    }
+
+    // تعديل حركة عامل (سلفة / خصم / صرف قبض) مع تحديث حركة الخزينة المرتبطة بها
+    function openWorkerTxEditModal(txId) {
+      if (!canEditOrDelete()) return;
+      const t = (db.workerTx || []).find(x => x.id === txId); if (!t) return;
+      const w = (db.workers || []).find(x => x.id === t.workerId);
+      const kindMap = { advance: 'سُلفة', deduct: 'خصم', payout: 'صرف قبض' };
+      const hasWallet = t.kind === 'advance' || t.kind === 'payout';
+      const wal = t.wallet || 'cash';
+      openModal(`تعديل ${kindMap[t.kind] || ''} — ${w ? w.name : ''}`, `
+        <form onsubmit="saveWorkerTxEdit(event, '${txId}')" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">التاريخ</label><input type="date" name="date" required value="${t.date}" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+            <div><label class="block text-xs font-bold text-zinc-600 mb-1">المبلغ (ج.م)</label><input type="number" step="0.01" min="0" name="amount" required value="${t.amount}" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+          </div>
+          ${hasWallet ? `<div><label class="block text-xs font-bold text-zinc-600 mb-1">الخزينة</label><select name="wallet" class="w-full px-3 py-2 border rounded-xl text-sm"><option value="cash" ${wal === 'cash' ? 'selected' : ''}>نقدياً (كاش)</option><option value="vodafone" ${wal === 'vodafone' ? 'selected' : ''}>فودافون كاش</option><option value="etisalat" ${wal === 'etisalat' ? 'selected' : ''}>اتصالات كاش</option></select></div>` : ''}
+          <div><label class="block text-xs font-bold text-zinc-600 mb-1">البيان</label><input name="note" value="${String(t.note || '').replace(/"/g, '&quot;')}" class="w-full px-3 py-2 border rounded-xl text-sm" /></div>
+          ${hasWallet ? '<p class="text-[11px] text-zinc-500">التعديل بيتطبق كمان على حركة الخزينة المرتبطة (المبلغ والتاريخ والخزينة).</p>' : ''}
+          <div class="flex justify-end gap-2"><button type="button" onclick="openWorkerStatementModal('${t.workerId}')" class="px-4 py-2 rounded-xl bg-zinc-100 text-sm font-semibold">رجوع</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold text-sm font-bold">حفظ التعديل</button></div>
+        </form>`);
+    }
+
+    function saveWorkerTxEdit(e, txId) {
+      e.preventDefault();
+      if (!canEditOrDelete()) return;
+      const t = (db.workerTx || []).find(x => x.id === txId); if (!t) return;
+      const w = (db.workers || []).find(x => x.id === t.workerId);
+      const fd = new FormData(e.target);
+      const date = fd.get('date'), amount = Math.round((Number(fd.get('amount')) || 0) * 100) / 100, note = (fd.get('note') || '').trim();
+      const wallet = fd.get('wallet') || t.wallet || 'cash';
+      if (t.kind !== 'payout' && amount <= 0) { alert('المبلغ لازم يكون أكبر من صفر.'); return; }
+      if (!requirePassword('تعديل حركة عامل')) return;
+      const before = `${fmt(t.amount)} بتاريخ ${t.date}`;
+      t.date = date; t.amount = amount; t.note = note;
+      if (t.kind === 'advance' || t.kind === 'payout') {
+        t.wallet = wallet;
+        const tr = t.treasuryId ? (db.treasury || []).find(x => x.id === t.treasuryId) : null;
+        const trNote = t.kind === 'advance' ? `سلفة عامل: ${w ? w.name : ''} (${note})` : note;
+        if (tr) {
+          if (amount > 0) { tr.date = date; tr.amount = amount; tr.wallet = wallet; tr.note = trNote; }
+          else { db.treasury = db.treasury.filter(x => x.id !== tr.id); t.treasuryId = null; } // صرف بصفر = شيل حركة الخزينة
+        } else if (amount > 0) {
+          t.treasuryId = uid();
+          db.treasury.push({ id: t.treasuryId, date, wallet, type: 'out', amount, note: trNote });
+        }
+      }
+      logAudit('update', 'العمال', `تعديل حركة ${w ? w.name : ''} (${t.kind}) من ${before} إلى ${fmt(amount)} بتاريخ ${date}`);
+      saveDB();
+      openWorkerStatementModal(t.workerId);
     }
 
     // ==================== DASHBOARD & LOW STOCK ====================
