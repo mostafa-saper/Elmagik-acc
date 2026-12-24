@@ -853,19 +853,34 @@
     async function buildPaginatedPdfBlob(rootEl, titleLabel, subtitleLabel, maxRowsPerChunk = 16) {
       const rawBlocks = Array.from(rootEl.querySelectorAll('[data-pdf-block]'));
       const blocks = [];
-      rawBlocks.forEach(blk => {
-        if (blk.hasAttribute('data-pdf-table')) {
-          splitTableSectionIntoChunks(blk, maxRowsPerChunk).forEach(ch => blocks.push(ch));
-        } else {
-          blocks.push(blk.cloneNode(true));
-        }
-      });
+      const maxBodyPx = 980;
 
       const staging = document.createElement('div');
       staging.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;background:#fff;z-index:-1;';
       document.body.appendChild(staging);
 
       try {
+        // الجدول اللي يدخل في صفحة واحدة يفضل كتلة واحدة (لو مش هيكفي في آخر الصفحة بينزل للصفحة الجاية كله).
+        // التقسيم بيحصل بس للجدول الأطول من صفحة كاملة، وبعدد الصفوف اللي بتساع فعلاً في الصفحة.
+        const probe = createPdfPageShell(0, '', titleLabel, subtitleLabel);
+        staging.appendChild(probe.page);
+        for (const blk of rawBlocks) {
+          if (!blk.hasAttribute('data-pdf-table')) { blocks.push(blk.cloneNode(true)); continue; }
+          const test = blk.cloneNode(true);
+          probe.body.appendChild(test);
+          await new Promise(r => requestAnimationFrame(r));
+          const h = test.getBoundingClientRect().height;
+          const trs = Array.from(test.querySelectorAll('tbody > tr'));
+          const rowsH = trs.reduce((sum, tr) => sum + tr.getBoundingClientRect().height, 0); // قبل الشيل من الصفحة
+          probe.body.removeChild(test);
+          if (h <= maxBodyPx - 10 || trs.length < 2) { blocks.push(test); continue; }
+          const fixedH = Math.max(0, h - rowsH);
+          const avgRow = Math.max(10, rowsH / trs.length);
+          const perChunk = Math.max(4, Math.floor((maxBodyPx - fixedH - 12) / avgRow));
+          splitTableSectionIntoChunks(blk, perChunk).forEach(ch => blocks.push(ch));
+        }
+        probe.page.remove();
+
         const { jsPDF } = window.jspdf;
         const pdf = new jsPDF('p', 'mm', 'a4');
         const pageW = pdf.internal.pageSize.getWidth();
@@ -878,7 +893,6 @@
         let current = createPdfPageShell(1, '', titleLabel, subtitleLabel);
         staging.appendChild(current.page);
 
-        const maxBodyPx = 980;
         let currentHeightPx = 0;
 
         for (const blk of blocks) {
