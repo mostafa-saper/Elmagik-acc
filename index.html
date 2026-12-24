@@ -162,6 +162,23 @@
             <div class="bg-white rounded-2xl p-5 shadow-sm border gold-border"><h3 class="font-bold text-zinc-900 mb-3 flex items-center gap-2"><i class="fa-solid fa-vault text-amber-600"></i> ملخص الخزينة والمحافظ</h3><div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="dashboard-treasury-summary"></div></div>
             <div class="bg-white rounded-2xl p-5 shadow-sm border gold-border"><h3 class="font-bold text-zinc-900 mb-3 flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left text-amber-600"></i> أحدث الفواتير</h3><div id="dashboard-recent-invoices" class="text-sm text-zinc-500"></div></div>
           </div>
+          <div class="bg-white rounded-2xl p-5 shadow-sm border-2 border-amber-500/40 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h3 class="font-extrabold text-zinc-900 flex items-center gap-2"><i class="fa-solid fa-hourglass-half text-amber-600"></i> تنبيه العملاء المتأخرين في السداد <span id="overdue-count" class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-extrabold">0</span></h3>
+              <div class="flex flex-wrap items-center gap-2 text-xs font-bold text-zinc-700">
+                <span>عليه فلوس وعدّى عليه</span>
+                <input type="number" id="overdue-days" min="1" value="7" onchange="renderOverdueCustomers()" class="w-16 px-2 py-1.5 border rounded-lg text-center" />
+                <span>يوم أو أكتر من آخر دفعة</span>
+              </div>
+            </div>
+            <div id="overdue-summary" class="text-xs font-bold text-zinc-600"></div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-right">
+                <thead class="bg-zinc-950 text-amber-400"><tr><th class="p-2.5">العميل</th><th class="p-2.5">الهاتف</th><th class="p-2.5">المبلغ المستحق</th><th class="p-2.5">آخر دفعة</th><th class="p-2.5">بقاله</th><th class="p-2.5 text-center">إجراء</th></tr></thead>
+                <tbody id="overdue-tbody" class="divide-y divide-zinc-100"></tbody>
+              </table>
+            </div>
+          </div>
           <div class="bg-white rounded-2xl p-5 shadow-sm border-2 border-rose-500/30 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <h3 class="font-extrabold text-zinc-900 flex items-center gap-2"><i class="fa-solid fa-bell text-rose-600"></i> تنبيه الأصناف الناقصة</h3>
@@ -1476,6 +1493,70 @@
       return { cashIn, cashOut, cashNet: cashIn - cashOut, vfIn, vfOut, vfNet: vfIn - vfOut, etIn, etOut, etNet: etIn - etOut };
     }
 
+    // ==================== تنبيه العملاء المتأخرين في السداد ====================
+    // المعيار: العميل رصيده عليه (> 0) ومر عليه N يوم أو أكتر من آخر دفعة منه
+    // (دفعة تحصيل أو مقدم فاتورة). لو ما دفعش خالص: من أول مديونية عليه.
+    function daysBetweenISO(fromISO, toISO) {
+      const [y1, m1, d1] = fromISO.split('-').map(Number), [y2, m2, d2] = toISO.split('-').map(Number);
+      return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+    }
+    function getOverdueCustomers(minDays) {
+      const today = todayISO();
+      const out = [];
+      (db.customers || []).forEach(c => {
+        const bal = Number(c.balance) || 0;
+        if (bal <= 0.009) return;
+        const txs = (db.partyTx || []).filter(t => t.partyType === 'customers' && t.partyId === c.id);
+        const invs = (db.invoices || []).filter(i => i.customerId === c.id);
+        const payDates = [
+          ...txs.filter(t => t.kind === 'payment' && t.date).map(t => t.date),
+          ...invs.filter(i => (Number(i.paid) || 0) > 0 && i.date).map(i => i.date)
+        ].sort();
+        const debtDates = [
+          ...txs.filter(t => t.kind !== 'payment' && t.kind !== 'return' && t.date).map(t => t.date),
+          ...invs.filter(i => i.date).map(i => i.date)
+        ].sort();
+        const lastPay = payDates.length ? payDates[payDates.length - 1] : '';
+        const refDate = lastPay || debtDates[0] || '';
+        const days = refDate ? daysBetweenISO(refDate, today) : null;
+        if (days !== null && days < minDays) return;
+        out.push({ c, bal, lastPay, refDate, days });
+      });
+      return out.sort((a, b) => b.bal - a.bal);
+    }
+    function renderOverdueCustomers() {
+      const tbody = document.getElementById('overdue-tbody');
+      if (!tbody) return;
+      const inp = document.getElementById('overdue-days');
+      const minDays = Math.max(1, Number(inp?.value) || 7);
+      const list = getOverdueCustomers(minDays);
+      const total = list.reduce((s, x) => s + x.bal, 0);
+      document.getElementById('overdue-count').textContent = list.length;
+      document.getElementById('overdue-summary').textContent = list.length ? `إجمالي المستحق على العملاء المتأخرين: ${fmt(total)} ج.م` : '';
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-emerald-700 font-bold">مفيش عملاء متأخرين ${minDays} يوم أو أكتر</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(x => `
+        <tr class="${x.days !== null && x.days >= 30 ? 'bg-rose-50/60' : ''}">
+          <td class="p-2.5 font-extrabold text-zinc-900">${x.c.name}</td>
+          <td class="p-2.5">${x.c.phone || '-'}</td>
+          <td class="p-2.5 font-extrabold text-rose-700">${fmt(x.bal)} ج.م</td>
+          <td class="p-2.5 whitespace-nowrap">${x.lastPay || '<span class="text-zinc-400">لم يدفع</span>'}</td>
+          <td class="p-2.5 font-bold ${x.days !== null && x.days >= 30 ? 'text-rose-700' : 'text-amber-800'}">${x.days === null ? 'رصيد قديم' : x.days + ' يوم'}</td>
+          <td class="p-2.5 text-center whitespace-nowrap">
+            <button onclick="openStatementModal('customers','${x.c.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 font-bold">كشف الحساب</button>
+            <button onclick="remindOverdueCustomer('${x.c.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"><i class="fa-brands fa-whatsapp ml-1"></i> تذكير</button>
+          </td>
+        </tr>`).join('');
+    }
+    function remindOverdueCustomer(id) {
+      const c = (db.customers || []).find(x => x.id === id); if (!c) return;
+      const msg = `السلام عليكم ${c.name}،\nتذكير ودّي من شركة الماجيك لصناعة البلاستيك: رصيدكم المستحق ${fmt(c.balance)} ج.م. برجاء التسوية في أقرب وقت. شكراً لتعاملكم معنا.`;
+      const phone = typeof formatEgyptWhatsAppPhone === 'function' ? formatEgyptWhatsAppPhone(c.phone) : '';
+      window.open(phone ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    }
+
     function renderLowStockAlerts() {
       const tbody = document.getElementById('low-stock-tbody');
       if (!tbody) return;
@@ -1536,6 +1617,7 @@
         ? '<p class="text-center py-6 text-zinc-400">لا توجد فواتير مبيعات بعد</p>'
         : `<div class="divide-y divide-zinc-100">${recent.map(inv => `<div class="py-2 flex justify-between text-xs"><button onclick="openInvoiceViewModal('${inv.id}')" class="hover:text-amber-700 font-bold text-right">#${inv.number} — ${inv.customerName}</button><span class="font-bold text-amber-700">${fmt(inv.total)} ج.م</span></div>`).join('')}</div>`;
       renderLowStockAlerts();
+      renderOverdueCustomers();
     }
 
     // ==================== PARTIES & MANUFACTURING FLOW ====================
