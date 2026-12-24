@@ -1394,7 +1394,7 @@
         <div class="space-y-3 text-xs">
           <div class="bg-zinc-950 text-white p-3 rounded-xl flex justify-between"><span>القبض الأسبوعي: <b class="text-amber-400">${fmt(w.weeklyWage)} ج.م</b></span><span>الوظيفة: <b>${w.role || '-'}</b></span></div>
           <table class="w-full border-collapse"><thead><tr class="bg-zinc-950 text-amber-400"><th class="p-2 border">التاريخ</th><th class="p-2 border">النوع</th><th class="p-2 border">المبلغ</th><th class="p-2 border">الحالة</th><th class="p-2 border">البيان</th>${canEditOrDelete() ? '<th class="p-2 border no-print">إجراء</th>' : ''}</tr></thead><tbody>
-            ${txs.map(t => `<tr><td class="p-2 border">${t.date}</td><td class="p-2 border font-bold">${kindMap[t.kind] || t.kind}</td><td class="p-2 border font-bold">${fmt(t.amount)}</td><td class="p-2 border">${t.settled ? 'تمت التسوية' : 'معلق'}</td><td class="p-2 border">${t.note || '-'}</td>${canEditOrDelete() ? `<td class="p-2 border text-center no-print"><button onclick="openWorkerTxEditModal('${t.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 text-xs font-bold"><i class="fa-solid fa-pen ml-1"></i> تعديل</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="${canEditOrDelete() ? 6 : 5}" class="p-4 text-center text-zinc-400">لا توجد حركات</td></tr>`}
+            ${txs.map(t => `<tr><td class="p-2 border">${t.date}</td><td class="p-2 border font-bold">${kindMap[t.kind] || t.kind}</td><td class="p-2 border font-bold">${fmt(t.amount)}</td><td class="p-2 border">${t.settled ? 'تمت التسوية' : 'معلق'}</td><td class="p-2 border">${t.note || '-'}</td>${canEditOrDelete() ? `<td class="p-2 border text-center no-print"><button onclick="openWorkerTxEditModal('${t.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 hover:bg-zinc-200 text-xs font-bold"><i class="fa-solid fa-pen ml-1"></i> تعديل</button> <button onclick="deleteWorkerTx('${t.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold"><i class="fa-solid fa-trash"></i></button></td>` : ''}</tr>`).join('') || `<tr><td colspan="${canEditOrDelete() ? 6 : 5}" class="p-4 text-center text-zinc-400">لا توجد حركات</td></tr>`}
           </tbody></table>
         </div>`, 'max-w-2xl');
     }
@@ -1445,6 +1445,24 @@
         }
       }
       logAudit('update', 'العمال', `تعديل حركة ${w ? w.name : ''} (${t.kind}) من ${before} إلى ${fmt(amount)} بتاريخ ${date}`);
+      saveDB();
+      openWorkerStatementModal(t.workerId);
+    }
+
+    // حذف حركة عامل مع حذف حركة الخزينة المرتبطة بها
+    function deleteWorkerTx(txId) {
+      if (!canEditOrDelete()) return;
+      const t = (db.workerTx || []).find(x => x.id === txId); if (!t) return;
+      const w = (db.workers || []).find(x => x.id === t.workerId);
+      const kindMap = { advance: 'السُلفة', deduct: 'الخصم', payout: 'صرف القبض' };
+      let msg = `حذف ${kindMap[t.kind] || 'الحركة'} بقيمة ${fmt(t.amount)} بتاريخ ${t.date}؟`;
+      if (t.treasuryId) msg += '\nهتتحذف كمان حركة الخزينة المرتبطة بها.';
+      if (t.kind === 'payout') msg += '\nملاحظة: السُلف والخصومات اللي اتسوّت بالقبض ده هتفضل «تمت التسوية» ومش هترجع معلّقة.';
+      if (!confirm(msg)) return;
+      if (!requirePassword('حذف حركة عامل')) return;
+      if (t.treasuryId) db.treasury = (db.treasury || []).filter(x => x.id !== t.treasuryId);
+      db.workerTx = (db.workerTx || []).filter(x => x.id !== txId);
+      logAudit('delete', 'العمال', `حذف حركة (${t.kind}) للعامل ${w ? w.name : ''} بقيمة ${fmt(t.amount)} بتاريخ ${t.date}`);
       saveDB();
       openWorkerStatementModal(t.workerId);
     }
