@@ -27,6 +27,9 @@
       (db.invoices || []).forEach((inv) => (inv.items || []).forEach((it) => {
         if (it.prodId === itemId) mv.push({ date: inv.date, kind: 'بيع', ref: `فاتورة #${inv.number} - ${inv.customerName}`, inQ: 0, outQ: N(it.qty), doc: 'invoice', docId: inv.id, docNo: inv.number });
       }));
+      (db.production || []).forEach((po) => (po.prodWithdraws || []).forEach((p) => {
+        if (p.prodId === itemId) mv.push({ date: po.date, kind: 'سحب من المخزن (تشغيل)', ref: `أمر تشغيل #${po.number}`, inQ: 0, outQ: N(p.qty), doc: 'production', docId: po.id, docNo: po.number });
+      }));
       (db.production || []).forEach((po) => (po.products || []).forEach((p) => {
         if (p.prodId === itemId) mv.push({ date: po.date, kind: 'إنتاج', ref: `أمر تشغيل #${po.number}`, inQ: N(p.qty), outQ: 0, doc: 'production', docId: po.id, docNo: po.number });
       }));
@@ -40,6 +43,9 @@
       (db.production || []).forEach((po) => {
         (po.materials || []).forEach((m) => {
           if (m.matId === itemId) mv.push({ date: po.date, kind: 'سحب للتشغيل', ref: `أمر تشغيل #${po.number}`, inQ: 0, outQ: N(m.qty), doc: 'production', docId: po.id, docNo: po.number });
+        });
+        (po.matAdds || []).forEach((m) => {
+          if (m.matId === itemId) mv.push({ date: po.date, kind: 'إضافة خامات (تشغيل)', ref: `أمر تشغيل #${po.number}`, inQ: N(m.qty), outQ: 0, doc: 'production', docId: po.id, docNo: po.number });
         });
         if (po.scrapMatId === itemId && N(po.scrapQty) > 0) mv.push({ date: po.date, kind: 'كسر / راجع', ref: `أمر تشغيل #${po.number}`, inQ: N(po.scrapQty), outQ: 0, doc: 'production', docId: po.id, docNo: po.number });
       });
@@ -288,6 +294,8 @@
       if (toDate && (po.date || '') > toDate) return;
       let matCost = (po.materials || []).reduce((sum, m) => sum + N(m.qty) * (matPrice.get(m.matId) || 0), 0);
       if (po.scrapMatId && N(po.scrapQty) > 0) matCost -= N(po.scrapQty) * (matPrice.get(po.scrapMatId) || 0); // الكسر/الراجع بيرجع للخامات
+      (po.matAdds || []).forEach((m) => { matCost -= N(m.qty) * (matPrice.get(m.matId) || 0); });   // خامات اتضافت للمخزون = بتخفّض التكلفة
+      (po.prodWithdraws || []).forEach((x) => { matCost += N(x.qty) * N((db.inventory || []).find((i) => i.id === x.prodId)?.price); }); // منتجات اتسحبت من المخزن واستُخدمت في التشغيل
       const totalOut = (po.products || []).reduce((sum, x) => sum + N(x.qty), 0);
       if (totalOut <= 0) return;
       (po.products || []).forEach((x) => {
