@@ -55,7 +55,7 @@
     }
     (db.stockAdjustments || []).forEach((a) => {
       if (a.stockType === stockType && a.itemId === itemId && N(a.diff) !== 0) {
-        mv.push({ date: a.date, kind: 'تسوية جرد', ref: a.note || 'تسوية جرد فعلي', inQ: a.diff > 0 ? N(a.diff) : 0, outQ: a.diff < 0 ? Math.abs(N(a.diff)) : 0, doc: 'adj', docId: a.id, docNo: '' });
+        mv.push({ date: a.date, kind: a.manual ? 'حركة يدوية' : 'تسوية جرد', ref: a.note || 'تسوية جرد فعلي', inQ: a.diff > 0 ? N(a.diff) : 0, outQ: a.diff < 0 ? Math.abs(N(a.diff)) : 0, doc: 'adj', docId: a.id, docNo: '' });
       }
     });
     return mv
@@ -694,9 +694,48 @@
         <div><label class="block font-bold text-zinc-600 mb-1">إلى</label><input type="date" id="ic-to" onchange="icRefresh()" class="px-2 py-1.5 border rounded-lg" /></div>
         <button type="button" onclick="icReset()" class="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-bold">كل المدة</button>
         <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-zinc-950 text-amber-400 font-bold"><i class="fa-solid fa-print ml-1"></i> طباعة</button>
+        ${typeof canEditOrDelete === 'function' && canEditOrDelete() ? '<button type="button" onclick="icAddMovement()" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold"><i class="fa-solid fa-plus ml-1"></i> إضافة حركة</button>' : ''}
       </div>
       <div id="ic-body"></div>`, 'max-w-4xl');
     window.icRefresh();
+  };
+
+  // إضافة حركة يدوية على صنف (وارد / صادر) — بتتسجل كتسوية وبتظهر في كارت الصنف
+  window.icAddMovement = function () {
+    const c = window._ic;
+    const it = (db[c.stockType] || []).find((x) => x.id === c.id);
+    if (!it) return;
+    openModal(`إضافة حركة — ${it.name}`, `
+      <form onsubmit="icSaveMovement(event)" class="space-y-4 text-sm">
+        <div class="bg-zinc-50 border rounded-xl p-3 text-xs font-bold text-zinc-700">الرصيد الحالي: ${fmtQty(it.qty)} ${it.unit || ''}</div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-bold text-zinc-600 mb-1">نوع الحركة</label>
+            <select name="dir" class="w-full px-3 py-2 border rounded-xl font-bold"><option value="in">وارد (إضافة للرصيد)</option><option value="out">صادر (خصم من الرصيد)</option></select></div>
+          <div><label class="block text-xs font-bold text-zinc-600 mb-1">الكمية</label><input type="number" step="0.01" min="0.01" name="qty" required class="w-full px-3 py-2 border rounded-xl" /></div>
+        </div>
+        <div><label class="block text-xs font-bold text-zinc-600 mb-1">التاريخ</label><input type="date" name="date" value="${todayISO()}" required class="w-full px-3 py-2 border rounded-xl" /></div>
+        <div><label class="block text-xs font-bold text-zinc-600 mb-1">البيان</label><input name="note" placeholder="سبب الحركة (مثلاً: خامة راجعة، تالف، هدية...)" class="w-full px-3 py-2 border rounded-xl" /></div>
+        <div class="flex justify-end gap-2"><button type="button" onclick="openItemCardModal('${c.stockType}','${c.id}')" class="px-4 py-2 rounded-xl bg-zinc-100 font-semibold">رجوع</button><button type="submit" class="px-5 py-2 rounded-xl btn-gold font-bold">حفظ الحركة</button></div>
+      </form>`, 'max-w-md');
+  };
+  window.icSaveMovement = function (e) {
+    e.preventDefault();
+    const c = window._ic;
+    const it = (db[c.stockType] || []).find((x) => x.id === c.id);
+    if (!it) return;
+    const fd = new FormData(e.target);
+    const qty = r2(Number(fd.get('qty')) || 0);
+    if (qty <= 0) { alert('الكمية لازم تكون أكبر من صفر.'); return; }
+    const diff = fd.get('dir') === 'out' ? -qty : qty;
+    const bookQty = N(it.qty);
+    if (diff < 0 && bookQty + diff < 0 && !confirm(`الحركة هتنزّل الرصيد تحت الصفر (${fmtQty(r2(bookQty + diff))}). تكمل؟`)) return;
+    if (!requirePassword('إضافة حركة على صنف')) return;
+    it.qty = r2(bookQty + diff);
+    if (!db.stockAdjustments) db.stockAdjustments = [];
+    db.stockAdjustments.push({ id: uid(), date: fd.get('date'), stockType: c.stockType, itemId: it.id, itemName: it.name, bookQty, actualQty: it.qty, diff, note: (fd.get('note') || '').trim() || 'حركة يدوية', manual: true });
+    logAudit('create', 'حركات الأصناف', `حركة يدوية ${diff > 0 ? 'وارد' : 'صادر'} ${fmtQty(qty)} على ${it.name}`);
+    saveDB();
+    window.openItemCardModal(c.stockType, c.id);
   };
 
   const origRenderStock = window.renderStock;
