@@ -3446,6 +3446,25 @@
           </div>
         </div>
 
+        <div data-pdf-block class="text-xs">
+          <div class="font-extrabold text-zinc-800 mb-2">ملخص إجماليات الجداول</div>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="bg-white border gold-border rounded-xl p-3"><div class="text-zinc-500 text-[11px] font-bold">إجمالي الأصناف المباعة (فرق السعر)</div><div class="text-base font-extrabold text-emerald-700 mt-0.5">${d.totalPriceDiff >= 0 ? '+' : ''}${fmt(d.totalPriceDiff)} ج.م</div><div class="text-[10px] text-zinc-400 mt-0.5">بيع ${fmt(d.totalSoldRevenue)} − مخزن ${fmt(d.totalSoldStockCost)}</div></div>
+            <div class="bg-white border gold-border rounded-xl p-3"><div class="text-zinc-500 text-[11px] font-bold">كاش (نقدياً)</div><div class="text-base font-extrabold text-zinc-900 mt-0.5">${fmt(d.tAll.cashNet)} ج.م</div></div>
+            <div class="bg-white border gold-border rounded-xl p-3"><div class="text-zinc-500 text-[11px] font-bold">فودافون كاش</div><div class="text-base font-extrabold text-zinc-900 mt-0.5">${fmt(d.tAll.vfNet)} ج.م</div></div>
+            <div class="bg-white border gold-border rounded-xl p-3"><div class="text-zinc-500 text-[11px] font-bold">اتصالات كاش</div><div class="text-base font-extrabold text-zinc-900 mt-0.5">${fmt(d.tAll.etNet)} ج.م</div></div>
+            <div class="bg-white border gold-border rounded-xl p-3"><div class="text-zinc-500 text-[11px] font-bold">إجمالي الخزينة والمحافظ</div><div class="text-base font-extrabold text-amber-700 mt-0.5">${fmt(d.totalTreasury)} ج.م</div></div>
+            <div class="bg-white border gold-border rounded-xl p-3"><div class="text-zinc-500 text-[11px] font-bold">إجمالي العملاء</div><div class="text-base font-extrabold text-zinc-900 mt-0.5">${fmt(d.custBal)} ج.م</div><div class="text-[10px] text-zinc-400 mt-0.5">${(db.customers||[]).length} عميل</div></div>
+            <div class="bg-white border gold-border rounded-xl p-3"><div class="text-zinc-500 text-[11px] font-bold">إجمالي الموردين</div><div class="text-base font-extrabold text-rose-700 mt-0.5">${fmt(d.suppBal)} ج.م</div><div class="text-[10px] text-zinc-400 mt-0.5">${(db.suppliers||[]).length} مورد</div></div>
+            <div class="bg-white border gold-border rounded-xl p-3"><div class="text-zinc-500 text-[11px] font-bold">إجمالي عملاء المصنعية</div><div class="text-base font-extrabold text-zinc-900 mt-0.5">${fmt(d.mfgBal)} ج.م</div><div class="text-[10px] text-zinc-400 mt-0.5">${(db.manufacturing||[]).length} عميل</div></div>
+            <div class="bg-white border gold-border rounded-xl p-3"><div class="text-zinc-500 text-[11px] font-bold">إجمالي الشركاء</div><div class="text-base font-extrabold text-zinc-900 mt-0.5">${fmt(d.partBal)} ج.م</div><div class="text-[10px] text-zinc-400 mt-0.5">${(db.partners||[]).length} شريك</div></div>
+            <div class="bg-white border gold-border rounded-xl p-3"><div class="text-zinc-500 text-[11px] font-bold">إجمالي المخزن (المنتجات)</div><div class="text-base font-extrabold text-sky-700 mt-0.5">${fmt(d.invVal)} ج.م</div></div>
+            <div class="bg-white border gold-border rounded-xl p-3"><div class="text-zinc-500 text-[11px] font-bold">إجمالي الخامات</div><div class="text-base font-extrabold text-sky-700 mt-0.5">${fmt(d.matVal)} ج.م</div></div>
+            <div class="bg-white border gold-border rounded-xl p-3"><div class="text-zinc-500 text-[11px] font-bold">فواتير المبيعات</div><div class="text-base font-extrabold text-emerald-700 mt-0.5">${fmt(d.periodInvoices.reduce((s,x)=>s+(Number(x.total)||0),0))} ج.م</div><div class="text-[10px] text-zinc-400 mt-0.5">${d.periodInvoices.length} فاتورة</div></div>
+            <div class="bg-white border gold-border rounded-xl p-3"><div class="text-zinc-500 text-[11px] font-bold">فواتير المشتريات</div><div class="text-base font-extrabold text-rose-700 mt-0.5">${fmt(d.periodPurchases.reduce((s,x)=>s+(Number(x.total)||0),0))} ج.م</div><div class="text-[10px] text-zinc-400 mt-0.5">${d.periodPurchases.length} فاتورة</div></div>
+          </div>
+        </div>
+
         <!-- تفاصيل الأصناف المباعة وفرق السعر -->
         <div data-pdf-block data-pdf-table class="bg-white rounded-2xl border gold-border overflow-hidden text-xs">
           <div class="bg-zinc-950 text-amber-400 px-4 py-3 font-extrabold flex justify-between"><span>تفاصيل الأصناف المباعة وفرق السعر (سعر البيع vs سعر المخزن)</span><span>إجمالي الفرق: ${fmt(d.totalPriceDiff)} ج.م</span></div>
